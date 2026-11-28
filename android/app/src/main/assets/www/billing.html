@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>SHALOM POS — Retail Billing Counter & Expense Management</title>
   <meta name="description" content="Retail POS Billing Counter, Barcode Scanner, 2-Inch Thermal Receipt Printing, WhatsApp Invoicing, and Daily Expenses for Shalom Kerala Stores, Gorakhpur.">
 
@@ -1470,9 +1472,9 @@
       <button class="nav-tab-btn" id="tabBtnExpenses" onclick="switchView('expenses')">
         💸 Daily Expenses <span class="tab-badge" id="badgeExpensesCount">0</span>
       </button>
-      <a href="inventory.html" class="nav-tab-btn" style="text-decoration: none;" title="View & Confirm Incoming Web Orders">
-        🛎️ Online Orders <span class="tab-badge" id="badgeOnlineOrdersCount" style="display:none; background:#ef4444; color:#fff;">0</span>
-      </a>
+      <button class="nav-tab-btn" id="tabBtnOnlineOrders" onclick="switchView('onlineOrders')" title="View, Approve & Complete Customer Online Orders">
+        🛎️ Customer Orders <span class="tab-badge" id="badgeOnlineOrdersCount" style="display:none; background:#ef4444; color:#fff;">0</span>
+      </button>
       <a href="inventory.html" class="nav-tab-btn" style="text-decoration: none;" title="Switch to Inventory ERP & Stock Manager">
         📦 Inventory ERP
       </a>
@@ -1851,6 +1853,35 @@
       </div>
     </div>
 
+    <!-- ====================================================================
+         VIEW 4: CUSTOMER ORDERS (APPROVAL & COMPLETION)
+         ==================================================================== -->
+    <div class="pos-view" id="viewOnlineOrders">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div>
+          <h2 style="margin:0; color:#fff; font-size:1.25rem; display:flex; align-items:center; gap:8px;">
+            <span>🛎️</span> Customer-Created Orders (Approval &amp; Completion)
+          </h2>
+          <div style="color:var(--text-muted); font-size:0.84rem; margin-top:4px;">
+            Review incoming customer orders from the storefront, verify payment, and approve to generate a permanent POS bill &amp; deduct stock.
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <select id="posOnlineOrdersFilter" class="form-ctrl" style="width:auto; min-width:160px;" onchange="renderOnlineOrdersView()">
+            <option value="PENDING">⏳ Pending Approval</option>
+            <option value="CONFIRMED">✅ Approved &amp; Completed</option>
+            <option value="REJECTED">❌ Rejected</option>
+            <option value="ALL">📋 All Orders</option>
+          </select>
+          <button class="btn-action btn-gold" onclick="syncOnlineOrdersFromCloud()">🔄 Refresh Cloud Orders</button>
+        </div>
+      </div>
+
+      <div id="posOnlineOrdersContainer" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:16px;">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
   </main>
 
   <!-- ====================================================================
@@ -2087,6 +2118,8 @@
 
   <!-- Google Cloud Real-time Database Sync Handler -->
   <script src="js/cloud-sync.js"></script>
+  <script src="js/orders.js"></script>
+  <script src="js/erp-core.js"></script>
 
   <!-- ====================================================================
        POS BILLING ENGINE, STAFF AUTH, DATABASE & THERMAL PRINT ENGINE
@@ -2150,9 +2183,10 @@
       loadExpensesList();
       loadPreviousBills();
 
-      // Immediately synchronize and download all bills & expenses from Google Firebase
+      // Immediately synchronize and download all bills, expenses & online orders from Google Firebase
       syncBillsFromCloud();
       syncExpensesFromCloud();
+      syncOnlineOrdersFromCloud();
 
       initCloudSyncStatus();
       setupKeyboardShortcuts();
@@ -2162,6 +2196,7 @@
       setInterval(() => {
         syncBillsFromCloud();
         syncExpensesFromCloud();
+        syncOnlineOrdersFromCloud();
         updateOnlineOrdersBadge();
       }, 15000);
     });
@@ -2298,6 +2333,11 @@
         document.getElementById('tabBtnExpenses').classList.add('active');
         syncExpensesFromCloud();
         loadExpensesList();
+      } else if (viewName === 'onlineOrders') {
+        document.getElementById('viewOnlineOrders').classList.add('active-view');
+        document.getElementById('tabBtnOnlineOrders').classList.add('active');
+        syncOnlineOrdersFromCloud();
+        renderOnlineOrdersView();
       }
     }
 
@@ -3134,9 +3174,23 @@
         bill.items.forEach(item => {
           const prod = masterCatalog.find(p => p.id === item.id);
           if (prod) {
-            prod.stock = Math.max(0, (prod.stock || 0) - item.quantity);
+            const prevStock = Number(prod.stock) || 0;
+            prod.stock = Math.max(0, prevStock - item.quantity);
             prod.inStock = prod.stock > 0;
             stockOverrides[prod.id] = prod.stock;
+            if (typeof ShalomERPCore !== 'undefined') {
+              ShalomERPCore.recordStockMovement({
+                type: 'SALE',
+                productId: prod.id,
+                productCode: prod.code || '',
+                productName: prod.name,
+                qtyDelta: -Number(item.quantity),
+                prevStock,
+                newStock: prod.stock,
+                refNo: bill.billNo,
+                staffName: bill.staffName || activeStaff.name
+              });
+            }
           }
         });
         localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stockOverrides));
@@ -3854,6 +3908,232 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
       document.getElementById('reconCashOut').innerText = `₹${totalCashOut.toFixed(2)}`;
       document.getElementById('reconNetCash').innerText = `₹${netCash.toFixed(2)}`;
       document.getElementById('reconNetCash').style.color = netCash >= 0 ? 'var(--gold-light)' : '#f87171';
+    }
+
+    // ========================================================================
+    // CUSTOMER ONLINE ORDERS: APPROVAL & COMPLETION (SALES DEPARTMENT)
+    // ========================================================================
+    async function syncOnlineOrdersFromCloud() {
+      try {
+        const resp = await fetch(`${FIREBASE_REST_URL}/orders.json`, { cache: 'no-store' });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && typeof data === 'object') {
+            const cloudOrders = Object.values(data).filter(Boolean);
+            if (typeof shalomOrderQueue !== 'undefined') {
+              shalomOrderQueue.mergeCloudOrders(cloudOrders);
+            } else {
+              localStorage.setItem('shalom_store_orders_v1', JSON.stringify(cloudOrders));
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Could not sync online orders:', e);
+      }
+      updateOnlineOrdersBadge();
+      const view = document.getElementById('viewOnlineOrders');
+      if (view && view.classList.contains('active-view')) {
+        renderOnlineOrdersView();
+      }
+    }
+
+    function getOnlineOrdersList() {
+      if (typeof shalomOrderQueue !== 'undefined') {
+        return shalomOrderQueue.getOrders();
+      }
+      try {
+        const raw = localStorage.getItem('shalom_store_orders_v1');
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function renderOnlineOrdersView() {
+      const container = document.getElementById('posOnlineOrdersContainer');
+      if (!container) return;
+      const filterEl = document.getElementById('posOnlineOrdersFilter');
+      const filterVal = filterEl ? filterEl.value : 'PENDING';
+      const allOrders = getOnlineOrdersList();
+      const filtered = filterVal === 'ALL' ? allOrders : allOrders.filter(o => (o.status || 'PENDING') === filterVal);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div style="grid-column:1/-1; text-align:center; padding:48px 20px; background:rgba(12,45,33,0.4); border:1px dashed rgba(212,175,55,0.3); border-radius:14px; color:var(--text-muted);">
+            <div style="font-size:2.2rem; margin-bottom:8px;">🛎️</div>
+            <div style="font-size:1rem; font-weight:700; color:#fff;">No ${filterVal === 'ALL' ? '' : filterVal.toLowerCase()} customer orders found</div>
+            <div style="font-size:0.84rem; margin-top:4px;">Incoming storefront orders from customers will appear here automatically.</div>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(order => {
+        const status = order.status || 'PENDING';
+        const cust = order.customer || {};
+        const totals = order.totals || {};
+        const payment = order.payment || {};
+        const items = Array.isArray(order.items) ? order.items : [];
+        const grandTotal = Number(totals.grandTotal || order.grandTotal || 0);
+        const statusColor = status === 'CONFIRMED' ? '#34d399' : status === 'REJECTED' ? '#f87171' : '#fbbf24';
+        const statusBg = status === 'CONFIRMED' ? 'rgba(16,185,129,0.16)' : status === 'REJECTED' ? 'rgba(239,68,68,0.16)' : 'rgba(245,158,11,0.18)';
+
+        const itemsHtml = items.map(it => `
+          <div style="display:flex; justify-content:space-between; font-size:0.82rem; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>${it.name} <strong style="color:var(--gold-light);">× ${it.quantity}</strong></span>
+            <span>₹${((Number(it.unitPrice || it.price || 0)) * (Number(it.quantity) || 1)).toFixed(2)}</span>
+          </div>
+        `).join('');
+
+        return `
+          <div style="background:rgba(12,45,33,0.85); border:1px solid rgba(212,175,55,0.32); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div>
+                <div style="font-family:var(--font-mono); font-weight:800; color:var(--gold-light); font-size:0.95rem;">${order.orderId}</div>
+                <div style="font-size:0.78rem; color:var(--text-muted);">${order.formattedDate || ''} ${order.formattedTime || ''}</div>
+              </div>
+              <span style="padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:800; background:${statusBg}; color:${statusColor}; border:1px solid ${statusColor};">${status}</span>
+            </div>
+
+            <div style="font-size:0.85rem; color:#e2e8f0; background:rgba(0,0,0,0.25); padding:10px; border-radius:8px;">
+              <div><strong>👤 ${cust.name || 'Customer'}</strong> (${cust.phone || 'N/A'})</div>
+              <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">📍 ${cust.address || 'In-Store Pickup'} ${cust.area ? '• ' + cust.area : ''}</div>
+              <div style="font-size:0.78rem; color:#93c5fd; margin-top:2px;">🚚 ${(order.delivery && order.delivery.type) || 'Store Pickup'}</div>
+              ${payment.utr ? `<div style="font-size:0.78rem; color:#34d399; margin-top:2px;">💳 UTR: <code>${payment.utr}</code></div>` : ''}
+              ${order.billNo ? `<div style="font-size:0.78rem; color:var(--gold-light); margin-top:2px;">🧾 Bill #: <strong>${order.billNo}</strong></div>` : ''}
+            </div>
+
+            <div style="max-height:140px; overflow-y:auto; padding-right:4px;">
+              ${itemsHtml}
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px solid rgba(255,255,255,0.12);">
+              <span style="font-size:0.85rem; color:var(--text-muted);">Order Total</span>
+              <strong style="font-size:1.15rem; color:var(--gold-light);">₹${grandTotal.toFixed(2)}</strong>
+            </div>
+
+            ${status === 'PENDING' ? `
+              <div style="display:flex; gap:8px; margin-top:4px;">
+                <button class="btn-action btn-gold" style="flex:1; justify-content:center;" onclick="approveAndCompleteOnlineOrder('${order.orderId}')">
+                  ✅ Approve &amp; Complete Bill
+                </button>
+                <button class="btn-action btn-danger" style="padding:8px 12px;" onclick="rejectOnlineOrderPOS('${order.orderId}')">
+                  ❌ Reject
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function approveAndCompleteOnlineOrder(orderId) {
+      const orders = getOnlineOrdersList();
+      const order = orders.find(o => String(o.orderId).trim() === String(orderId).trim());
+      if (!order) return;
+
+      if (!confirm(`Approve & complete customer order ${order.orderId} (₹${Number(order.totals?.grandTotal || 0).toFixed(2)})?\nThis will generate a permanent POS bill and deduct stock.`)) {
+        return;
+      }
+
+      const billNo = generateNextBillNumber();
+      const now = new Date();
+      const cust = order.customer || {};
+      const totals = order.totals || {};
+      const items = (order.items || []).map(i => {
+        const unitPrice = Number(i.unitPrice || i.price || 0);
+        const qty = Number(i.quantity) || 1;
+        return {
+          id: i.productId || i.id,
+          code: i.code || '',
+          name: i.name,
+          unitPrice,
+          quantity: qty,
+          subtotal: unitPrice * qty,
+          gstRate: Number(i.gstRate || 0)
+        };
+      });
+
+      const billRecord = {
+        billNo,
+        orderId: order.orderId,
+        source: 'ONLINE_ORDER',
+        timestamp: now.toISOString(),
+        formattedDate: now.toLocaleDateString('en-IN') + ' ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+        date: now.toLocaleDateString('en-IN'),
+        time: now.toLocaleTimeString('en-IN'),
+        staffName: activeStaff.name,
+        staffId: activeStaff.id,
+        staffRole: activeStaff.role,
+        createdByStaff: activeStaff.name,
+        customerName: cust.name || 'Online Customer',
+        customerPhone: cust.phone || '',
+        items,
+        totalItemsCount: items.length,
+        totalUnitsCount: items.reduce((s, x) => s + x.quantity, 0),
+        subtotal: Number(totals.subtotal || 0),
+        discount: Number(totals.discount || 0),
+        deliveryFee: Number(totals.deliveryFee || 0),
+        gst: Number(totals.gst || 0),
+        grandTotal: Number(totals.grandTotal || 0),
+        paymentMode: (order.payment && order.payment.method) || 'UPI',
+        utrRef: (order.payment && order.payment.utr) || '',
+        cashReceived: Number(totals.grandTotal || 0),
+        changeDue: 0,
+        status: 'Paid'
+      };
+
+      await saveBillToDatabase(billRecord);
+
+      if (typeof shalomOrderQueue !== 'undefined') {
+        shalomOrderQueue.confirmOrder(order.orderId, billNo, billRecord);
+      } else {
+        order.status = 'CONFIRMED';
+        order.billNo = billNo;
+        order.confirmedAt = now.toISOString();
+        localStorage.setItem('shalom_store_orders_v1', JSON.stringify(orders));
+      }
+
+      // Also ensure Firebase /orders/{orderId} is patched via REST
+      try {
+        await fetch(`${FIREBASE_REST_URL}/orders/${encodeURIComponent(order.orderId)}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'CONFIRMED', billNo, confirmedAt: now.toISOString(), approvedByStaff: activeStaff.name })
+        });
+      } catch (e) {}
+
+      updateOnlineOrdersBadge();
+      renderOnlineOrdersView();
+      alert(`✅ Order ${order.orderId} approved & completed as Bill #${billNo} by ${activeStaff.name}!`);
+    }
+
+    async function rejectOnlineOrderPOS(orderId) {
+      const reason = prompt('Enter reason for rejecting this customer order:', 'Out of stock or payment unverified');
+      if (reason === null) return;
+
+      if (typeof shalomOrderQueue !== 'undefined') {
+        shalomOrderQueue.rejectOrder(orderId, reason);
+      } else {
+        const orders = getOnlineOrdersList();
+        const target = orders.find(o => String(o.orderId).trim() === String(orderId).trim());
+        if (target) {
+          target.status = 'REJECTED';
+          target.rejectReason = reason;
+          target.rejectedAt = new Date().toISOString();
+          localStorage.setItem('shalom_store_orders_v1', JSON.stringify(orders));
+        }
+      }
+
+      try {
+        await fetch(`${FIREBASE_REST_URL}/orders/${encodeURIComponent(orderId)}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'REJECTED', rejectReason: reason, rejectedAt: new Date().toISOString() })
+        });
+      } catch (e) {}
+
+      updateOnlineOrdersBadge();
+      renderOnlineOrdersView();
     }
   </script>
 </body>

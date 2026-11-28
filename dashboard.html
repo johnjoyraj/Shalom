@@ -1613,6 +1613,126 @@
         border-bottom: 1px solid #ddd !important;
       }
     }
+
+    /* Admin ERP Sub-Navigation & Module Panels */
+    .erp-subnav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding: 10px 14px;
+      background: rgba(6, 43, 30, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      border-radius: 14px;
+    }
+    .erp-subnav-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .erp-subnav-btn:hover {
+      background: rgba(212, 175, 55, 0.16);
+      color: #fff;
+      border-color: rgba(212, 175, 55, 0.45);
+    }
+    .erp-subnav-btn.active {
+      background: linear-gradient(135deg, #d4af37, #aa8520);
+      color: #03140e;
+      border-color: #f3dc8a;
+    }
+    .erp-module-panel {
+      display: none;
+    }
+    .erp-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+    }
+    .erp-card {
+      background: rgba(8, 45, 32, 0.88);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .erp-card-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--gold-light);
+      margin: 0 0 14px 0;
+    }
+    .erp-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .erp-label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .erp-input {
+      width: 100%;
+      padding: 8px 10px;
+      background: #031810;
+      color: #fff;
+      border: 1px solid #3d6052;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      box-sizing: border-box;
+    }
+    .erp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .erp-table th {
+      text-align: left;
+      padding: 9px 8px;
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--gold-light);
+      border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+    .erp-table td {
+      padding: 9px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      vertical-align: middle;
+    }
+    .erp-kpi-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .erp-stat-pill {
+      flex: 1;
+      min-width: 150px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .erp-stat-pill span {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .erp-stat-pill strong {
+      font-size: 1.05rem;
+      color: #fff;
+    }
   </style>
 </head>
 <body class="dashboard-body">
@@ -1753,6 +1873,20 @@
           </button>
         </div>
       </section>
+
+      <!-- Admin-Only ERP & Accounting Sub-Navigation -->
+      <nav class="erp-subnav" aria-label="Admin ERP Modules">
+        <button class="erp-subnav-btn active" data-tab="overview" onclick="ShalomAdminERP.switchAdminTab('overview')">📊 Financial Overview</button>
+        <button class="erp-subnav-btn" data-tab="purchases" onclick="ShalomAdminERP.switchAdminTab('purchases')">🧾 Purchase Management</button>
+        <button class="erp-subnav-btn" data-tab="salesReports" onclick="ShalomAdminERP.switchAdminTab('salesReports')">👥 Sales &amp; Staff Reports</button>
+        <button class="erp-subnav-btn" data-tab="pnl" onclick="ShalomAdminERP.switchAdminTab('pnl')">📈 P&amp;L &amp; Financial Year</button>
+        <button class="erp-subnav-btn" data-tab="valuation" onclick="ShalomAdminERP.switchAdminTab('valuation')">📦 Inventory Valuation &amp; Stock</button>
+        <button class="erp-subnav-btn" data-tab="ledgers" onclick="ShalomAdminERP.switchAdminTab('ledgers')">📒 Party Ledgers &amp; Payments</button>
+        <button class="erp-subnav-btn" data-tab="gst" onclick="ShalomAdminERP.switchAdminTab('gst')">🏛️ GST Accounting</button>
+        <button class="erp-subnav-btn" data-tab="backup" onclick="ShalomAdminERP.switchAdminTab('backup')">💾 Backup &amp; Export</button>
+      </nav>
+
+      <div id="dashboardOverviewContent">
 
       <!-- ====================================================================
            1. EXECUTIVE KPI CARDS (THE TOP 4 TOTALS)
@@ -2326,6 +2460,16 @@
         </div>
 
       </section>
+      </div> <!-- /#dashboardOverviewContent -->
+
+      <!-- Admin-Only ERP Module Panels -->
+      <section id="erpPanel_purchases" class="erp-module-panel"></section>
+      <section id="erpPanel_salesReports" class="erp-module-panel"></section>
+      <section id="erpPanel_pnl" class="erp-module-panel"></section>
+      <section id="erpPanel_valuation" class="erp-module-panel"></section>
+      <section id="erpPanel_ledgers" class="erp-module-panel"></section>
+      <section id="erpPanel_gst" class="erp-module-panel"></section>
+      <section id="erpPanel_backup" class="erp-module-panel"></section>
 
     </main>
   </div>
@@ -2382,8 +2526,11 @@
   </div>
 
 
-  <!-- Product Catalog for Live Stock Valuation -->
+  <!-- Product Catalog & Admin-Only ERP Engines -->
   <script src="js/products.js"></script>
+  <script src="js/erp-core.js"></script>
+  <script src="js/admin-cost-data.js"></script>
+  <script src="js/admin-erp.js"></script>
 
   <!-- ========================================================================
        JAVASCRIPT BUSINESS LOGIC & CLOUD DATA ENGINE
@@ -2536,8 +2683,9 @@
       SHALOM_PRODUCTS.forEach(p => {
         let stock = (overrides[p.id] !== undefined) ? Number(overrides[p.id]) : (Number(p.stock) || 0);
         if (stock < 0) stock = 0;
-        const price = Number(p.price) || 0;
-        totalValuation += (price * stock);
+        const meta = (typeof ShalomERPCore !== 'undefined') ? ShalomERPCore.getProductCostMeta(p) : { purchasePrice: null, isAvailable: false };
+        const unitCost = meta.isAvailable ? meta.purchasePrice : (Number(p.price) || 0);
+        totalValuation += (unitCost * stock);
         totalUnits += stock;
         if (stock === 0) outOfStockCount++;
         else if (stock <= 5) lowStockCount++;
@@ -2710,7 +2858,13 @@
       if (label) label.textContent = "Syncing...";
 
       try {
-        await Promise.all([syncLiveBills(), syncLiveExpenses()]);
+        await Promise.all([
+          syncLiveBills(),
+          syncLiveExpenses(),
+          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncPurchasesFromCloud() : Promise.resolve()),
+          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncPaymentsFromCloud() : Promise.resolve()),
+          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncStockMovementsFromCloud() : Promise.resolve())
+        ]);
         recalculateDashboardMetrics();
         if (label) label.textContent = "Cloud Live";
       } catch (err) {

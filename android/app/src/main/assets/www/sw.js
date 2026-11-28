@@ -1,6 +1,6 @@
 // Shalom Kerala Stores - PWA Service Worker (v2)
 // Full offline precaching for Storefront, POS Billing, Inventory ERP & Dashboard
-const CACHE_NAME = 'shalom-store-v2';
+const CACHE_NAME = 'shalom-store-v3';
 const PRECACHE_URLS = [
   './',
   'index.html',
@@ -14,6 +14,9 @@ const PRECACHE_URLS = [
   'js/cart.js',
   'js/orders.js',
   'js/products.js',
+  'js/erp-core.js',
+  'js/admin-cost-data.js',
+  'js/admin-erp.js',
   'js/upi.js',
   'js/cloud-sync.js',
   'js/auth.js',

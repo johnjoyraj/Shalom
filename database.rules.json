@@ -66,6 +66,43 @@
       ".write": true
     },
 
+    "purchases": {
+      ".read": true,
+      ".indexOn": ["date", "supplierId", "billNo"],
+      "$purchaseId": {
+        ".write": true,
+        ".validate": "newData.exists() ? newData.hasChildren(['id', 'billNo']) : true"
+      }
+    },
+
+    "payments": {
+      ".read": true,
+      ".indexOn": ["date", "partyId", "type"],
+      "$paymentId": {
+        ".write": true,
+        ".validate": "newData.exists() ? newData.hasChildren(['id', 'amount']) : true"
+      }
+    },
+
+    "stock_movements": {
+      ".read": true,
+      ".indexOn": ["date", "productId", "type"],
+      "$movementId": {
+        ".write": true,
+        ".validate": "newData.exists() ? newData.hasChildren(['id', 'productId']) : true"
+      }
+    },
+
+    "cost_overrides": {
+      ".read": true,
+      ".write": true
+    },
+
+    "opening_balances": {
+      ".read": true,
+      ".write": true
+    },
+
     "prayforindia": {
       ".read": false,
       ".write": false,
