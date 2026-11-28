@@ -1758,7 +1758,43 @@ document.addEventListener('DOMContentLoaded', () => {
     shalomUpi.playSuccessSound();
 
     displayOrderSubmittedConfirmation(submittedOrder);
+    if (submittedOrder.delivery && submittedOrder.delivery.code !== 'pickup') {
+      const waUrl = buildStoreDeliveryWhatsAppUrl(submittedOrder);
+      window.open(waUrl, '_blank');
+    }
     showToast(`Order #${submittedOrder.orderId} placed! Sent to store counter.`, 'success');
+  }
+
+  function buildStoreDeliveryWhatsAppUrl(order) {
+    const cust = order.customer || {};
+    const del = order.delivery || {};
+    const totals = order.totals || {};
+    const geo = del.geo || cust.geo || {};
+    const mapLink = geo.mapsUrl || cust.address || 'Location not provided';
+    const itemsText = (order.items || []).map((it, idx) => {
+      const rate = Number(it.unitPrice || it.price || 0);
+      const qty = Number(it.quantity) || 1;
+      return `${idx + 1}. *${it.name}* (${qty} x ₹${rate.toFixed(0)} = ₹${(rate * qty).toFixed(2)})`;
+    }).join('\n');
+
+    const msg =
+`🛒 *NEW DELIVERY ORDER — SHALOM KERALA STORES*
+*Order ID:* ${order.orderId}
+*Date:* ${order.formattedDate || ''} ${order.formattedTime || ''}
+*Customer:* ${cust.name || 'Customer'}
+*Phone:* +91 ${cust.phone || ''}
+*Delivery Mode:* ${del.type || 'Home Delivery'}
+📍 *Google Maps Location:* ${mapLink}
+━━━━━━━━━━━━━━━━━━━━
+*BILL ITEMS:*
+${itemsText}
+━━━━━━━━━━━━━━━━━━━━
+*Subtotal:* ₹${Number(totals.subtotal || 0).toFixed(2)}
+*Delivery Fee:* ₹${Number(totals.deliveryFee || 0).toFixed(2)}
+${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TOTAL:* ₹${Number(totals.grandTotal || 0).toFixed(2)}
+*UPI UTR:* ${order.payment?.utr || 'Pending'}`;
+
+    return `https://api.whatsapp.com/send?phone=917379325499&text=${encodeURIComponent(msg)}`;
   }
 
   function displayOrderSubmittedConfirmation(order) {
@@ -1793,6 +1829,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <span>Delivery Option:</span>
             <span>${delivery.type || 'In-Store Pickup'}</span>
           </div>
+          ${delivery.code !== 'pickup' && (delivery.geo?.mapsUrl || customer.address) ? `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; gap: 10px;">
+            <span>Location Pin:</span>
+            <a href="${delivery.geo?.mapsUrl || customer.address}" target="_blank" style="color: #0c3c2e; font-weight: 700; text-decoration: underline; word-break: break-all;">📍 Open Google Maps ↗</a>
+          </div>` : ''}
           <div style="display: flex; justify-content: space-between; font-size: 0.9rem;">
             <span>UPI Reference:</span>
             <code style="background: #e3f3ec; padding: 2px 6px; border-radius: 4px; color: #0c3c2e;">${order.payment?.utr || '7379325499@ybl'}</code>
@@ -1805,6 +1846,10 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
 
         <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          ${delivery.code !== 'pickup' ? `
+          <a href="${buildStoreDeliveryWhatsAppUrl(order)}" target="_blank" class="btn btn-primary" style="background: #25d366; border-color: #25d366; color: #fff; text-decoration: none;">
+            💬 Send Bill &amp; Location to 7379325499
+          </a>` : ''}
           <button type="button" class="btn btn-primary" id="trackInOrdersBtn">
             📦 Track in "My Orders"
           </button>

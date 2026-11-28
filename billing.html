@@ -3610,6 +3610,11 @@
         itemsText += `${index + 1}. *${item.name}*\n   Qty: ${item.quantity} × ₹${rate.toFixed(2)} = ₹${sub.toFixed(2)}\n`;
       });
 
+      const geo = bill.deliveryGeo || (bill.delivery && bill.delivery.geo) || null;
+      const geoLine = geo && (geo.mapsUrl || geo.lat)
+        ? `*Delivery Location:* ${geo.mapsUrl || `https://maps.google.com/?q=${geo.lat},${geo.lng}`}\n`
+        : '';
+
       const message = 
 `🧾 *SHALOM KERALA STORES*
 🌴 _Authentic Kerala Groceries, Church Articles & Stationery_
@@ -3621,7 +3626,7 @@
 *Date:* ${bill.formattedDate || bill.date || 'Today'}
 *Billed By Staff:* ${bill.staffName || 'John Joy'} (${bill.staffRole || 'Cashier'})
 *Customer:* ${bill.customerName || 'Walk-in'} ${bill.customerPhone ? '(+91 ' + bill.customerPhone + ')' : ''}
-━━━━━━━━━━━━━━━━━━━━
+${geoLine}━━━━━━━━━━━━━━━━━━━━
 *ITEMS PURCHASED:*
 ${itemsText}━━━━━━━━━━━━━━━━━━━━
 *Items Count:* ${bill.totalItemsCount || bill.items.length}
@@ -4344,6 +4349,9 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
 
       updateOnlineOrdersBadge();
       renderOnlineOrdersView();
+      if (order.delivery && order.delivery.code !== 'pickup') {
+        sendBillViaWhatsApp(billRecord, '917379325499');
+      }
       alert(`✅ Order ${order.orderId} approved & completed as Bill #${billNo} by ${activeStaff.name}!`);
     }
 
