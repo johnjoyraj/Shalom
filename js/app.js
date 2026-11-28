@@ -1731,6 +1731,7 @@ document.addEventListener('DOMContentLoaded', () => {
     shalomUpi.startPaymentTimer(elements.upiTimerDisplay, () => {
       showToast('UPI session expired. Please generate a new order.', 'error');
       switchView('billing');
+      handleDeliveryGeoPrompt(shalomCart.selectedDelivery, false);
     });
   }
 
@@ -1893,6 +1894,7 @@ document.addEventListener('DOMContentLoaded', () => {
       elements.deliverySelectDrawer.querySelectorAll('input[name="drawerDelivery"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
           shalomCart.setDeliveryOption(e.target.value);
+          handleDeliveryGeoPrompt(e.target.value);
         });
       });
     }
@@ -1902,6 +1904,7 @@ document.addEventListener('DOMContentLoaded', () => {
       elements.deliveryOptionsContainer.querySelectorAll('input[name="checkoutDelivery"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
           shalomCart.setDeliveryOption(e.target.value);
+          handleDeliveryGeoPrompt(e.target.value);
         });
       });
     }
@@ -1914,6 +1917,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       closeCartDrawer();
       switchView('billing');
+      handleDeliveryGeoPrompt(shalomCart.selectedDelivery, false);
       const session = getCustomerSession();
       if (session) {
         if (document.getElementById('billingName')) document.getElementById('billingName').value = session.name || '';
@@ -1945,7 +1949,10 @@ document.addEventListener('DOMContentLoaded', () => {
         area: elements.areaSelect?.value,
         landmark: document.getElementById('billingLandmark')?.value,
         pincode: document.getElementById('billingPincode')?.value,
-        notes: document.getElementById('billingNotes')?.value
+        notes: document.getElementById('billingNotes')?.value,
+        lat: document.getElementById('billingLat')?.value || '',
+        lng: document.getElementById('billingLng')?.value || '',
+        mapsUrl: document.getElementById('billingMapsUrl')?.value || ''
       };
 
       const validation = shalomBilling.validateBillingDetails(formData, shalomCart.selectedDelivery);
@@ -2190,5 +2197,56 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   init();
+
+// Global Geo-Location Helpers for Delivery Orders
+window.handleDeliveryGeoPrompt = function (deliveryCode, autoRequest = true) {
+  const box = document.getElementById('geoLocationBox');
+  if (!box) return;
+  const isDelivery = deliveryCode && deliveryCode !== 'pickup';
+  box.style.display = isDelivery ? 'block' : 'none';
+  if (isDelivery && autoRequest && !document.getElementById('billingLat')?.value) {
+    window.captureDeliveryGeolocation(true);
+  }
+};
+
+window.captureDeliveryGeolocation = function (silent = false) {
+  const statusEl = document.getElementById('geoStatusText');
+  const previewEl = document.getElementById('geoMapPreviewLink');
+  const latEl = document.getElementById('billingLat');
+  const lngEl = document.getElementById('billingLng');
+  const urlEl = document.getElementById('billingMapsUrl');
+
+  if (!navigator.geolocation) {
+    if (statusEl) statusEl.textContent = 'GPS not supported on this device. Please enter full address & landmark below.';
+    return;
+  }
+
+  if (statusEl) statusEl.textContent = '📡 Detecting your delivery GPS coordinates...';
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
+      if (latEl) latEl.value = lat;
+      if (lngEl) lngEl.value = lng;
+      if (urlEl) urlEl.value = mapsUrl;
+      if (statusEl) statusEl.innerHTML = `✅ Location captured: <strong>${lat}, ${lng}</strong> (Will be sent to billing staff)`;
+      if (previewEl) {
+        previewEl.style.display = 'block';
+        previewEl.innerHTML = `<a href="${mapsUrl}" target="_blank" style="color: #7dd3fc; text-decoration: underline;">🗺️ Verify Pin on Google Maps ↗</a>`;
+      }
+      if (!silent && typeof showToast === 'function') {
+        showToast('Delivery GPS location attached to your order!', 'success');
+      }
+    },
+    () => {
+      if (statusEl) {
+        statusEl.textContent = 'Location permission declined or unavailable. You can tap "Share GPS Location" to retry or enter landmark below.';
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+};
 
 });

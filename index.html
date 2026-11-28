@@ -309,6 +309,21 @@
             </div>
 
             <div id="addressGroup">
+              <div id="geoLocationBox" style="display: none; margin-bottom: 12px; padding: 12px; border-radius: 10px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35);">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                  <div>
+                    <div style="font-weight: 700; font-size: 0.88rem; color: #34d399;">📍 Delivery Geo-Location (For Rider Navigation)</div>
+                    <div id="geoStatusText" style="font-size: 0.78rem; color: #cbd5e1; margin-top: 2px;">Tap to attach your GPS pin for doorstep delivery.</div>
+                  </div>
+                  <button type="button" id="btnCaptureGeo" class="btn-scan-camera" style="padding: 7px 12px; font-size: 0.8rem;" onclick="captureDeliveryGeolocation()">
+                    📍 Share GPS Location
+                  </button>
+                </div>
+                <input type="hidden" id="billingLat" value="">
+                <input type="hidden" id="billingLng" value="">
+                <input type="hidden" id="billingMapsUrl" value="">
+                <div id="geoMapPreviewLink" style="margin-top: 6px; font-size: 0.78rem; display: none;"></div>
+              </div>
               <div class="form-group">
                 <label for="billingAddress" class="form-label">Delivery Street Address / Flat <span class="req">*</span></label>
                 <textarea id="billingAddress" class="input-control" rows="2" placeholder="House/Flat No., Road name, Near landmark"></textarea>

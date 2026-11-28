@@ -106,12 +106,22 @@ class ShalomBillingManager {
         city: 'Gorakhpur',
         state: 'Uttar Pradesh',
         pincode: (formData.pincode || '273013').trim(),
-        notes: (formData.notes || '').trim()
+        notes: (formData.notes || '').trim(),
+        geo: (formData.lat && formData.lng) ? {
+          lat: formData.lat,
+          lng: formData.lng,
+          mapsUrl: formData.mapsUrl || `https://maps.google.com/?q=${formData.lat},${formData.lng}`
+        } : null
       },
       delivery: {
         type: deliveryDescription,
         code: cartInstance.selectedDelivery,
-        fee: totals.deliveryFee
+        fee: totals.deliveryFee,
+        geo: (formData.lat && formData.lng) ? {
+          lat: formData.lat,
+          lng: formData.lng,
+          mapsUrl: formData.mapsUrl || `https://maps.google.com/?q=${formData.lat},${formData.lng}`
+        } : null
       },
       items: cartInstance.items.map(i => ({ ...i })),
       totals: { ...totals },

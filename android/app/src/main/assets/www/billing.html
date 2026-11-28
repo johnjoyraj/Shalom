@@ -4196,6 +4196,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
         const cust = order.customer || {};
         const totals = order.totals || {};
         const payment = order.payment || {};
+        const geo = (order.delivery && order.delivery.geo) || cust.geo || null;
         const items = Array.isArray(order.items) ? order.items : [];
         const grandTotal = Number(totals.grandTotal || order.grandTotal || 0);
         const statusColor = status === 'CONFIRMED' ? '#34d399' : status === 'REJECTED' ? '#f87171' : '#fbbf24';
@@ -4222,6 +4223,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
               <div><strong>👤 ${cust.name || 'Customer'}</strong> (${cust.phone || 'N/A'})</div>
               <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">📍 ${cust.address || 'In-Store Pickup'} ${cust.area ? '• ' + cust.area : ''}</div>
               <div style="font-size:0.78rem; color:#93c5fd; margin-top:2px;">🚚 ${(order.delivery && order.delivery.type) || 'Store Pickup'}</div>
+              ${geo && geo.lat ? `<div style="font-size:0.78rem; margin-top:4px;"><a href="${geo.mapsUrl || `https://maps.google.com/?q=${geo.lat},${geo.lng}`}" target="_blank" style="color:#34d399; font-weight:700; text-decoration:underline;">📍 Open Delivery GPS Pin (${geo.lat}, ${geo.lng}) ↗</a></div>` : ''}
               ${payment.utr ? `<div style="font-size:0.78rem; color:#34d399; margin-top:2px;">💳 UTR: <code>${payment.utr}</code></div>` : ''}
               ${order.billNo ? `<div style="font-size:0.78rem; color:var(--gold-light); margin-top:2px;">🧾 Bill #: <strong>${order.billNo}</strong></div>` : ''}
             </div>
@@ -4291,6 +4293,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
         createdByStaff: activeStaff.name,
         customerName: cust.name || 'Online Customer',
         customerPhone: cust.phone || '',
+        deliveryGeo: (order.delivery && order.delivery.geo) || cust.geo || null,
         items,
         totalItemsCount: items.length,
         totalUnitsCount: items.reduce((s, x) => s + x.quantity, 0),
