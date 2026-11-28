@@ -1945,11 +1945,6 @@ document.addEventListener('DOMContentLoaded', () => {
         customerName: document.getElementById('billingName')?.value,
         phone: document.getElementById('billingPhone')?.value,
         email: document.getElementById('billingEmail')?.value,
-        address: document.getElementById('billingAddress')?.value,
-        area: elements.areaSelect?.value,
-        landmark: document.getElementById('billingLandmark')?.value,
-        pincode: document.getElementById('billingPincode')?.value,
-        notes: document.getElementById('billingNotes')?.value,
         lat: document.getElementById('billingLat')?.value || '',
         lng: document.getElementById('billingLng')?.value || '',
         mapsUrl: document.getElementById('billingMapsUrl')?.value || ''
@@ -1964,8 +1959,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Object.entries(validation.errors).forEach(([field, msg]) => {
           const errEl = document.getElementById(`${field}Error`);
           const inputEl = document.getElementById(`billing${field.charAt(0).toUpperCase() + field.slice(1)}`) ||
-                          document.getElementById(`${field}Select`) ||
-                          document.getElementById(field);
+                          document.getElementById('billingMapsUrl');
           if (errEl) errEl.textContent = msg;
           if (inputEl) inputEl.classList.add('has-error');
         });
@@ -2199,6 +2193,19 @@ document.addEventListener('DOMContentLoaded', () => {
   init();
 
 // Global Geo-Location Helpers for Delivery Orders
+window.onManualMapsUrlInput = function (val) {
+  const previewEl = document.getElementById('geoMapPreviewLink');
+  const trimmed = (val || '').trim();
+  if (previewEl) {
+    if (trimmed.startsWith('http')) {
+      previewEl.style.display = 'block';
+      previewEl.innerHTML = `<a href="${trimmed}" target="_blank" style="color: #7dd3fc; text-decoration: underline;">🗺️ Open Location Link in Google Maps ↗</a>`;
+    } else {
+      previewEl.style.display = 'none';
+    }
+  }
+};
+
 window.handleDeliveryGeoPrompt = function (deliveryCode, autoRequest = true) {
   const box = document.getElementById('geoLocationBox');
   if (!box) return;

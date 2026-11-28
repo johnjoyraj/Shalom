@@ -1382,29 +1382,40 @@
     }
 
     @media print {
-      body * {
-        visibility: hidden !important;
+      html, body {
+        width: 58mm !important;
+        max-width: 58mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+
+      body > *:not(#printable-thermal-receipt) {
+        display: none !important;
       }
 
       #printable-thermal-receipt,
       #printable-thermal-receipt * {
         visibility: visible !important;
+        box-sizing: border-box !important;
       }
 
       #printable-thermal-receipt {
         display: block !important;
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 58mm !important;
-        max-width: 58mm !important;
-        padding: 2mm 3mm !important;
+        position: static !important;
+        width: 48mm !important;
+        max-width: 48mm !important;
+        padding: 1mm 1.5mm !important;
         margin: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
         font-family: 'Courier New', Courier, monospace !important;
-        font-size: 11px !important;
+        font-size: 10.5px !important;
         line-height: 1.25 !important;
+        word-break: break-word !important;
       }
 
       @page {
@@ -3349,14 +3360,16 @@
     // 2-INCH (58mm) THERMAL RECEIPT PRINTING
     // ========================================================================
     function renderThermalReceiptHTML(bill) {
-      const itemsRows = bill.items.map(item => {
-        const truncName = item.name.length > 16 ? item.name.substring(0, 15) + '..' : item.name;
-        const total = (item.price * item.quantity).toFixed(2);
+      const itemsRows = (bill.items || []).map(item => {
+        const unitPrice = Number(item.price ?? item.unitPrice ?? 0);
+        const qty = Number(item.quantity) || 1;
+        const truncName = (item.name || 'Item').length > 15 ? item.name.substring(0, 14) + '..' : (item.name || 'Item');
+        const total = (unitPrice * qty).toFixed(2);
         return `
           <tr>
             <td>${truncName}</td>
-            <td class="num">${item.quantity}</td>
-            <td class="num">${item.price.toFixed(0)}</td>
+            <td class="num">${qty}</td>
+            <td class="num">${unitPrice.toFixed(0)}</td>
             <td class="num">${total}</td>
           </tr>
         `;
@@ -4223,7 +4236,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
               <div><strong>👤 ${cust.name || 'Customer'}</strong> (${cust.phone || 'N/A'})</div>
               <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">📍 ${cust.address || 'In-Store Pickup'} ${cust.area ? '• ' + cust.area : ''}</div>
               <div style="font-size:0.78rem; color:#93c5fd; margin-top:2px;">🚚 ${(order.delivery && order.delivery.type) || 'Store Pickup'}</div>
-              ${geo && geo.lat ? `<div style="font-size:0.78rem; margin-top:4px;"><a href="${geo.mapsUrl || `https://maps.google.com/?q=${geo.lat},${geo.lng}`}" target="_blank" style="color:#34d399; font-weight:700; text-decoration:underline;">📍 Open Delivery GPS Pin (${geo.lat}, ${geo.lng}) ↗</a></div>` : ''}
+              ${geo && (geo.mapsUrl || geo.lat) ? `<div style="font-size:0.78rem; margin-top:4px;"><a href="${geo.mapsUrl || `https://maps.google.com/?q=${geo.lat},${geo.lng}`}" target="_blank" style="color:#34d399; font-weight:700; text-decoration:underline;">📍 Open Delivery Google Maps Location ${geo.lat ? `(${geo.lat}, ${geo.lng})` : ''} ↗</a></div>` : ''}
               ${payment.utr ? `<div style="font-size:0.78rem; color:#34d399; margin-top:2px;">💳 UTR: <code>${payment.utr}</code></div>` : ''}
               ${order.billNo ? `<div style="font-size:0.78rem; color:var(--gold-light); margin-top:2px;">🧾 Bill #: <strong>${order.billNo}</strong></div>` : ''}
             </div>

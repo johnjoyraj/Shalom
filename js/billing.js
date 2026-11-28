@@ -46,13 +46,12 @@ class ShalomBillingManager {
       errors.email = "Enter a valid email address for your official bill";
     }
 
-    // If pickup, full street address is optional, but for delivery it is required
+    // If pickup, location is optional; for delivery, Google Maps location link is required
     if (deliveryOption !== 'pickup') {
-      if (!formData.address || formData.address.trim().length < 4) {
-        errors.address = "Enter delivery address / house details in Gorakhpur";
-      }
-      if (!formData.area) {
-        errors.area = "Please select your locality in Gorakhpur";
+      const mapsUrl = (formData.mapsUrl || '').trim();
+      const hasGeo = Boolean(formData.lat && formData.lng);
+      if (!hasGeo && (!mapsUrl || (!mapsUrl.includes('http') && !mapsUrl.includes('maps')))) {
+        errors.mapsUrl = "Please tap 'Get Current Location' or paste your Google Maps location link";
       }
     }
 
@@ -100,16 +99,16 @@ class ShalomBillingManager {
         name: formData.customerName.trim(),
         phone: formData.phone.trim(),
         email: formData.email.trim(),
-        address: (formData.address || 'In-Store Pickup').trim(),
-        landmark: (formData.landmark || '').trim(),
-        area: formData.area || 'Gorakhpur City',
+        address: (formData.mapsUrl || formData.address || 'In-Store Pickup').trim(),
+        landmark: '',
+        area: 'Gorakhpur',
         city: 'Gorakhpur',
         state: 'Uttar Pradesh',
-        pincode: (formData.pincode || '273013').trim(),
-        notes: (formData.notes || '').trim(),
-        geo: (formData.lat && formData.lng) ? {
-          lat: formData.lat,
-          lng: formData.lng,
+        pincode: '273013',
+        notes: '',
+        geo: (formData.lat && formData.lng) || formData.mapsUrl ? {
+          lat: formData.lat || '',
+          lng: formData.lng || '',
           mapsUrl: formData.mapsUrl || `https://maps.google.com/?q=${formData.lat},${formData.lng}`
         } : null
       },
@@ -117,9 +116,9 @@ class ShalomBillingManager {
         type: deliveryDescription,
         code: cartInstance.selectedDelivery,
         fee: totals.deliveryFee,
-        geo: (formData.lat && formData.lng) ? {
-          lat: formData.lat,
-          lng: formData.lng,
+        geo: (formData.lat && formData.lng) || formData.mapsUrl ? {
+          lat: formData.lat || '',
+          lng: formData.lng || '',
           mapsUrl: formData.mapsUrl || `https://maps.google.com/?q=${formData.lat},${formData.lng}`
         } : null
       },
