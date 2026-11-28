@@ -21,7 +21,9 @@
     PAYMENTS: "shalom_payments_v1",
     STOCK_MOVEMENTS: "shalom_stock_movements_v1",
     COST_OVERRIDES: "shalom_cost_overrides_v1",
-    OPENING_BALANCES: "shalom_opening_balances_v1"
+    OPENING_BALANCES: "shalom_opening_balances_v1",
+    CASH_TRANSFERS: "shalom_cash_transfers_v1",
+    CASH_DIFFERENCES: "shalom_cash_differences_v1"
   };
 
   function safeReadJSON(key, fallback) {
@@ -227,6 +229,67 @@
   }
 
   // =========================================================================
+  // CASH BANK DEPOSITS & CASH DRAWER DIFFERENCE LOG
+  // =========================================================================
+  function getCashTransfers() {
+    return safeReadJSON(KEYS.CASH_TRANSFERS, []);
+  }
+
+  async function saveCashTransfer(transfer) {
+    const list = getCashTransfers();
+    const clean = {
+      ...transfer,
+      id: transfer.id || `BNK-${Date.now()}`,
+      timestamp: transfer.timestamp || new Date().toISOString(),
+      date: transfer.date || new Date().toISOString().slice(0, 10),
+      type: transfer.type || "BANK_DEPOSIT",
+      amount: Math.max(0, Number(transfer.amount) || 0)
+    };
+    const filtered = list.filter(x => x.id !== clean.id);
+    filtered.unshift(clean);
+    safeWriteJSON(KEYS.CASH_TRANSFERS, filtered);
+    await firebasePut("cash_transfers", clean.id, clean);
+    return clean;
+  }
+
+  async function syncCashTransfersFromCloud() {
+    const cloud = await firebaseGetAll("cash_transfers");
+    if (!cloud) return getCashTransfers();
+    const merged = mergeById(getCashTransfers(), cloud, "id", "timestamp");
+    safeWriteJSON(KEYS.CASH_TRANSFERS, merged);
+    return merged;
+  }
+
+  function getCashDifferences() {
+    return safeReadJSON(KEYS.CASH_DIFFERENCES, []);
+  }
+
+  async function saveCashDifference(diff) {
+    const list = getCashDifferences();
+    const clean = {
+      ...diff,
+      id: diff.id || `DIFF-${Date.now()}`,
+      timestamp: diff.timestamp || new Date().toISOString(),
+      date: diff.date || new Date().toISOString().slice(0, 10),
+      direction: diff.direction === "ADD" ? "ADD" : "DEDUCT",
+      amount: Math.max(0, Number(diff.amount) || 0)
+    };
+    const filtered = list.filter(x => x.id !== clean.id);
+    filtered.unshift(clean);
+    safeWriteJSON(KEYS.CASH_DIFFERENCES, filtered);
+    await firebasePut("cash_differences", clean.id, clean);
+    return clean;
+  }
+
+  async function syncCashDifferencesFromCloud() {
+    const cloud = await firebaseGetAll("cash_differences");
+    if (!cloud) return getCashDifferences();
+    const merged = mergeById(getCashDifferences(), cloud, "id", "timestamp");
+    safeWriteJSON(KEYS.CASH_DIFFERENCES, merged);
+    return merged;
+  }
+
+  // =========================================================================
   // ADMIN COST & GST HELPERS
   // =========================================================================
   function getCostOverrides() {
@@ -381,6 +444,12 @@
     getPayments,
     savePaymentRecord,
     syncPaymentsFromCloud,
+    getCashTransfers,
+    saveCashTransfer,
+    syncCashTransfersFromCloud,
+    getCashDifferences,
+    saveCashDifference,
+    syncCashDifferencesFromCloud,
     getCostOverrides,
     setProductCostOverride,
     getProductCostMeta,

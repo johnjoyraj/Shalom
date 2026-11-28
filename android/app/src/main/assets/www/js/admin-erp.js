@@ -163,7 +163,14 @@
     el.innerHTML = `
       <div class="erp-grid-2">
         <div class="erp-card">
-          <h3 class="erp-card-title">🧾 Create Purchase Invoice (Stock Inward)</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h3 class="erp-card-title" style="margin:0;">🧾 Create Purchase Invoice (Stock Inward)</h3>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <input type="file" id="purXlsFileInput" accept=".xls,.xlsx,.csv" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromXLS(event)">
+              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="document.getElementById('purXlsFileInput').click()">📥 Import from XLS</button>
+              <button type="button" class="hero-btn" style="padding:6px 10px; font-size:0.78rem;" onclick="ShalomAdminERP.downloadPurchaseXLSTemplate()">⬇️ XLS Template</button>
+            </div>
+          </div>
           <div class="erp-form-grid">
             <div>
               <label class="erp-label">Supplier / Vendor</label>
@@ -387,6 +394,115 @@
     if (typeof recalculateDashboardMetrics === "function") recalculateDashboardMetrics();
     renderPurchasesModule();
     alert(`✅ Purchase Invoice ${billNo} saved! Stock & Supplier Ledger updated.`);
+  }
+
+  function downloadPurchaseXLSTemplate() {
+    ShalomERPCore.exportToCSV(
+      "shalom_purchase_import_template.csv",
+      ["Item Code", "Item Name", "Qty", "Unit Cost", "GST %", "HSN Code", "Supplier", "Bill No", "Date"],
+      [
+        ["514182562487", "120W TYPE C CABLE", "10", "30", "0", "", "Subin Enterprises Delhi", "PUR-1001", new Date().toISOString().slice(0, 10)]
+      ]
+    );
+  }
+
+  function importPurchaseFromXLS(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        let rows = [];
+        if (typeof XLSX !== "undefined") {
+          const wb = XLSX.read(e.target.result, { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+        } else {
+          // Fallback CSV parser if offline
+          const text = new TextDecoder().decode(e.target.result);
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
+          if (lines.length < 2) return alert("Empty file.");
+          const headers = lines[0].split(",").map(h => h.replace(/^"|"$/g, "").trim());
+          rows = lines.slice(1).map(l => {
+            const cols = l.split(",").map(c => c.replace(/^"|"$/g, "").trim());
+            const obj = {};
+            headers.forEach((h, i) => { obj[h] = cols[i] || ""; });
+            return obj;
+          });
+        }
+
+        if (!rows.length) return alert("No rows found in the uploaded XLS/CSV file.");
+
+        const products = getProducts();
+        const byCode = new Map();
+        const byName = new Map();
+        products.forEach(p => {
+          if (p.code) byCode.set(String(p.code).trim().toLowerCase(), p);
+          if (p.name) byName.set(String(p.name).trim().toUpperCase(), p);
+        });
+
+        const getField = (row, candidates) => {
+          for (const k of Object.keys(row)) {
+            const norm = k.toLowerCase().replace(/[^a-z0-9]/g, "");
+            if (candidates.some(c => norm.includes(c))) return row[k];
+          }
+          return "";
+        };
+
+        let matched = 0, unmatched = 0;
+        let detectedSupplier = "", detectedBill = "", detectedDate = "";
+
+        rows.forEach(r => {
+          const code = String(getField(r, ["itemcode", "barcode", "code", "sku"])).trim();
+          const name = String(getField(r, ["itemname", "productname", "description", "name", "item"])).trim();
+          const qty = Math.max(1, Number(getField(r, ["qty", "quantity"])) || 1);
+          const costRaw = getField(r, ["unitcost", "purchaseprice", "cost", "rate", "price"]);
+          const gstRaw = getField(r, ["gstrate", "gst", "tax"]);
+          const hsnRaw = String(getField(r, ["hsn"])).trim();
+
+          if (!detectedSupplier) detectedSupplier = String(getField(r, ["supplier", "vendor", "party"])).trim();
+          if (!detectedBill) detectedBill = String(getField(r, ["billno", "invoiceno", "pono", "invoice"])).trim();
+          if (!detectedDate) detectedDate = String(getField(r, ["date"])).trim().slice(0, 10);
+
+          const prod = (code && byCode.get(code.toLowerCase())) || (name && byName.get(name.toUpperCase()));
+          if (prod) {
+            const meta = ShalomERPCore.getProductCostMeta(prod);
+            state.purchaseCart.push({
+              productId: prod.id,
+              code: prod.code || "",
+              name: prod.name,
+              qty,
+              unitCost: costRaw !== "" ? (Number(costRaw) || 0) : (meta.purchasePrice || 0),
+              gstRate: gstRaw !== "" ? (Number(gstRaw) || 0) : (meta.gstRate || 0),
+              hsnCode: hsnRaw || meta.hsnCode || "",
+              taxInclusive: meta.purchaseTaxInclusive === "Inclusive"
+            });
+            matched++;
+          } else if (name || code) {
+            unmatched++;
+          }
+        });
+
+        renderPurchasesModule();
+        if (detectedSupplier) {
+          const supEl = document.getElementById("purNewSupplierName");
+          if (supEl) supEl.value = detectedSupplier;
+        }
+        if (detectedBill) {
+          const billEl = document.getElementById("purBillNo");
+          if (billEl) billEl.value = detectedBill;
+        }
+        if (detectedDate && /^\d{4}-\d{2}-\d{2}$/.test(detectedDate)) {
+          const dateEl = document.getElementById("purDate");
+          if (dateEl) dateEl.value = detectedDate;
+        }
+
+        alert(`📥 XLS Import Complete:\n• ${matched} item(s) matched & added to Purchase Invoice\n• ${unmatched} row(s) could not be matched to catalog.`);
+      } catch (err) {
+        alert("Failed to parse XLS/CSV file: " + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
   }
 
   function printPurchaseVoucher(purchaseId) {
@@ -1072,6 +1188,8 @@
     removePurchaseCartItem,
     submitPurchaseInvoice,
     printPurchaseVoucher,
+    importPurchaseFromXLS,
+    downloadPurchaseXLSTemplate,
     setDateFilter(from, to, tab) { state.dateFrom = from; state.dateTo = to; switchAdminTab(tab); },
     setFY(y) { state.fyStartYear = Number(y); state.dateFrom = ""; state.dateTo = ""; renderPnLModule(); },
     setValFilter(k, v) { state[k] = v; renderValuationModule(); },

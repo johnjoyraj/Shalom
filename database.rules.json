@@ -103,6 +103,24 @@
       ".write": true
     },
 
+    "cash_transfers": {
+      ".read": true,
+      ".indexOn": ["date", "type"],
+      "$transferId": {
+        ".write": true,
+        ".validate": "newData.exists() ? newData.hasChildren(['id', 'amount']) : true"
+      }
+    },
+
+    "cash_differences": {
+      ".read": true,
+      ".indexOn": ["date", "direction"],
+      "$diffId": {
+        ".write": true,
+        ".validate": "newData.exists() ? newData.hasChildren(['id', 'amount', 'reason']) : true"
+      }
+    },
+
     "prayforindia": {
       ".read": false,
       ".write": false,

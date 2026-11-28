@@ -1475,12 +1475,6 @@
       <button class="nav-tab-btn" id="tabBtnOnlineOrders" onclick="switchView('onlineOrders')" title="View, Approve & Complete Customer Online Orders">
         🛎️ Customer Orders <span class="tab-badge" id="badgeOnlineOrdersCount" style="display:none; background:#ef4444; color:#fff;">0</span>
       </button>
-      <a href="inventory.html" class="nav-tab-btn" style="text-decoration: none;" title="Switch to Inventory ERP & Stock Manager">
-        📦 Inventory ERP
-      </a>
-      <a href="dashboard.html" class="nav-tab-btn" style="text-decoration: none;" title="Open Executive Admin Dashboard">
-        📊 Dashboard
-      </a>
       <a href="index.html" class="nav-tab-btn" style="text-decoration: none;" title="Open Customer Online Storefront">
         🌐 Storefront
       </a>
@@ -1795,6 +1789,53 @@
           <button class="btn-action btn-gold" style="width: 100%; justify-content: center; padding: 12px;" onclick="saveDailyExpense()">
             <span>💾</span> Save Expense Record (Live Cloud)
           </button>
+
+          <!-- Deposit Cash to Bank Card -->
+          <div style="margin-top: 22px; padding-top: 18px; border-top: 1px dashed rgba(212,175,55,0.35);">
+            <h3 style="margin: 0 0 10px 0; color: var(--gold-light); font-size: 1rem; display: flex; align-items: center; gap: 6px;">
+              <span>🏦</span> Deposit Cash to Bank (Auto-Deduct)
+            </h3>
+            <div class="form-group">
+              <label class="form-label">Deposit Date</label>
+              <input type="date" id="bankDepositDateInput" class="form-ctrl">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Amount Deposited to Bank (₹)</label>
+              <input type="number" id="bankDepositAmountInput" class="form-ctrl" placeholder="Amount in ₹" min="1" step="0.01">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bank &amp; Deposit Details / Slip Ref</label>
+              <input type="text" id="bankDepositDetailsInput" class="form-ctrl" placeholder="e.g. SBI CDM Deposit / A/C Transfer Ref">
+            </div>
+            <button class="btn-action" style="width: 100%; justify-content: center; padding: 11px; background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff;" onclick="saveCashBankDeposit()">
+              <span>🏦</span> Record Bank Deposit &amp; Deduct Cash
+            </button>
+          </div>
+
+          <!-- Cash Difference (+/-) & Staff Log Card -->
+          <div style="margin-top: 22px; padding-top: 18px; border-top: 1px dashed rgba(212,175,55,0.35);">
+            <h3 style="margin: 0 0 10px 0; color: #fbbf24; font-size: 1rem; display: flex; align-items: center; gap: 6px;">
+              <span>⚖️</span> Cash Difference Adjustment (+/-)
+            </h3>
+            <div class="form-group">
+              <label class="form-label">Adjustment Type</label>
+              <select id="cashDiffDirectionSelect" class="form-ctrl">
+                <option value="ADD">➕ Add Surplus to Cash (+)</option>
+                <option value="DEDUCT">➖ Deduct Shortage from Cash (-)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Difference Amount (₹)</label>
+              <input type="number" id="cashDiffAmountInput" class="form-ctrl" placeholder="Amount in ₹" min="0.01" step="0.01">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Why the Difference? (Mandatory Reason)</label>
+              <input type="text" id="cashDiffReasonInput" class="form-ctrl" placeholder="e.g. Change shortage, opening float added, counting error">
+            </div>
+            <button class="btn-action" style="width: 100%; justify-content: center; padding: 11px; background: linear-gradient(135deg, #d97706, #b45309); color: #fff;" onclick="saveCashDifferenceEntry()">
+              <span>📝</span> Save Difference &amp; Log Staff
+            </button>
+          </div>
         </div>
 
         <!-- Right Column: Cash Drawer Reconciliation & Expense List -->
@@ -1804,14 +1845,22 @@
             <div class="recon-title">
               <span>⚖️</span> Cash Drawer Daily Reconciliation
             </div>
-            <div class="recon-grid">
+            <div class="recon-grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
               <div class="recon-item">
-                <div class="recon-item-label">Total Cash Sales (+)</div>
+                <div class="recon-item-label">Cash Sales (+)</div>
                 <div class="recon-item-val" id="reconCashIn" style="color: #34d399;">₹0.00</div>
               </div>
               <div class="recon-item">
-                <div class="recon-item-label">Total Cash Expenses (-)</div>
+                <div class="recon-item-label">Cash Expenses (-)</div>
                 <div class="recon-item-val" id="reconCashOut" style="color: #f87171;">₹0.00</div>
+              </div>
+              <div class="recon-item">
+                <div class="recon-item-label">Bank Deposits (-)</div>
+                <div class="recon-item-val" id="reconBankDeposits" style="color: #38bdf8;">₹0.00</div>
+              </div>
+              <div class="recon-item">
+                <div class="recon-item-label">Cash Diff (+/-)</div>
+                <div class="recon-item-val" id="reconCashDiff" style="color: #fbbf24;">₹0.00</div>
               </div>
               <div class="recon-item">
                 <div class="recon-item-label">Net Cash in Drawer (=)</div>
@@ -1844,6 +1893,29 @@
                 </tr>
               </thead>
               <tbody id="expensesTableBody">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Bank Deposits & Cash Difference Staff Log -->
+          <div class="expense-list-container">
+            <div class="expense-table-header">
+              <div style="font-weight: 700; color: #fff;">
+                🏦 Bank Deposits &amp; Cash Difference Staff Log (<span id="cashLedgerCount">0</span>)
+              </div>
+            </div>
+            <table class="bills-table">
+              <thead>
+                <tr>
+                  <th>Date / Time</th>
+                  <th>Type</th>
+                  <th>Details / Why Difference</th>
+                  <th>Amount (₹)</th>
+                  <th>Staff Log</th>
+                </tr>
+              </thead>
+              <tbody id="cashLedgerTableBody">
                 <!-- Populated dynamically -->
               </tbody>
             </table>
@@ -2183,9 +2255,12 @@
       loadExpensesList();
       loadPreviousBills();
 
-      // Immediately synchronize and download all bills, expenses & online orders from Google Firebase
+      // Immediately synchronize and download all bills, expenses, cash ledger & online orders from Google Firebase
+      const depDateEl = document.getElementById('bankDepositDateInput');
+      if (depDateEl && !depDateEl.value) depDateEl.value = new Date().toISOString().slice(0, 10);
       syncBillsFromCloud();
       syncExpensesFromCloud();
+      syncCashLedgerFromCloud();
       syncOnlineOrdersFromCloud();
 
       initCloudSyncStatus();
@@ -2196,6 +2271,7 @@
       setInterval(() => {
         syncBillsFromCloud();
         syncExpensesFromCloud();
+        syncCashLedgerFromCloud();
         syncOnlineOrdersFromCloud();
         updateOnlineOrdersBadge();
       }, 15000);
@@ -2332,7 +2408,9 @@
         document.getElementById('viewExpenses').classList.add('active-view');
         document.getElementById('tabBtnExpenses').classList.add('active');
         syncExpensesFromCloud();
+        syncCashLedgerFromCloud();
         loadExpensesList();
+        renderCashLedgerLog();
       } else if (viewName === 'onlineOrders') {
         document.getElementById('viewOnlineOrders').classList.add('active-view');
         document.getElementById('tabBtnOnlineOrders').classList.add('active');
@@ -3886,28 +3964,174 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
     function updateReconciliationBox(cashIn = null, cashOut = null) {
       const bills = getStoredBills();
       const expenses = getStoredExpenses();
+      const transfers = (typeof ShalomERPCore !== 'undefined') ? ShalomERPCore.getCashTransfers() : [];
+      const diffs = (typeof ShalomERPCore !== 'undefined') ? ShalomERPCore.getCashDifferences() : [];
 
       let totalCashIn = 0;
       let totalCashOut = 0;
+      let totalBankDeposits = 0;
+      let totalCashDiff = 0;
 
       bills.forEach(b => {
         if (String(b.paymentMode || '').toLowerCase().includes('cash')) {
-          totalCashIn += b.grandTotal || 0;
+          totalCashIn += Number(b.grandTotal) || 0;
         }
       });
 
       expenses.forEach(e => {
         if (String(e.paymentMode || '').toLowerCase().includes('cash')) {
-          totalCashOut += e.amount || 0;
+          totalCashOut += Number(e.amount) || 0;
         }
       });
 
-      const netCash = totalCashIn - totalCashOut;
+      transfers.forEach(t => {
+        totalBankDeposits += Number(t.amount) || 0;
+      });
+
+      diffs.forEach(d => {
+        const amt = Number(d.amount) || 0;
+        totalCashDiff += (d.direction === 'ADD' ? amt : -amt);
+      });
+
+      const netCash = totalCashIn - totalCashOut - totalBankDeposits + totalCashDiff;
 
       document.getElementById('reconCashIn').innerText = `₹${totalCashIn.toFixed(2)}`;
       document.getElementById('reconCashOut').innerText = `₹${totalCashOut.toFixed(2)}`;
+      const bnkEl = document.getElementById('reconBankDeposits');
+      if (bnkEl) bnkEl.innerText = `₹${totalBankDeposits.toFixed(2)}`;
+      const diffEl = document.getElementById('reconCashDiff');
+      if (diffEl) {
+        diffEl.innerText = `${totalCashDiff >= 0 ? '+' : '-'}₹${Math.abs(totalCashDiff).toFixed(2)}`;
+        diffEl.style.color = totalCashDiff >= 0 ? '#34d399' : '#f87171';
+      }
       document.getElementById('reconNetCash').innerText = `₹${netCash.toFixed(2)}`;
       document.getElementById('reconNetCash').style.color = netCash >= 0 ? 'var(--gold-light)' : '#f87171';
+      renderCashLedgerLog();
+    }
+
+    async function syncCashLedgerFromCloud() {
+      if (typeof ShalomERPCore === 'undefined') return;
+      await Promise.all([
+        ShalomERPCore.syncCashTransfersFromCloud(),
+        ShalomERPCore.syncCashDifferencesFromCloud()
+      ]);
+      updateReconciliationBox();
+    }
+
+    async function saveCashBankDeposit() {
+      if (typeof ShalomERPCore === 'undefined') return;
+      const date = document.getElementById('bankDepositDateInput').value || new Date().toISOString().slice(0, 10);
+      const amount = parseFloat(document.getElementById('bankDepositAmountInput').value);
+      const details = document.getElementById('bankDepositDetailsInput').value.trim();
+
+      if (isNaN(amount) || amount <= 0) {
+        alert('Please enter a valid deposit amount.');
+        return;
+      }
+      if (!details) {
+        alert('Please enter bank name / deposit details.');
+        return;
+      }
+
+      const now = new Date();
+      await ShalomERPCore.saveCashTransfer({
+        id: `BNK-${Date.now()}`,
+        timestamp: now.toISOString(),
+        date,
+        time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+        type: 'BANK_DEPOSIT',
+        amount,
+        bankOrDetails: details,
+        staffName: activeStaff.name,
+        staffId: activeStaff.id,
+        staffRole: activeStaff.role
+      });
+
+      document.getElementById('bankDepositAmountInput').value = '';
+      document.getElementById('bankDepositDetailsInput').value = '';
+      updateReconciliationBox();
+      alert(`🏦 ₹${amount.toFixed(2)} deposited to Bank & deducted from Cash Drawer (Logged by ${activeStaff.name}).`);
+    }
+
+    async function saveCashDifferenceEntry() {
+      if (typeof ShalomERPCore === 'undefined') return;
+      const direction = document.getElementById('cashDiffDirectionSelect').value;
+      const amount = parseFloat(document.getElementById('cashDiffAmountInput').value);
+      const reason = document.getElementById('cashDiffReasonInput').value.trim();
+
+      if (isNaN(amount) || amount <= 0) {
+        alert('Please enter a valid difference amount.');
+        return;
+      }
+      if (!reason) {
+        alert('Please mention why the difference occurred.');
+        return;
+      }
+
+      const now = new Date();
+      await ShalomERPCore.saveCashDifference({
+        id: `DIFF-${Date.now()}`,
+        timestamp: now.toISOString(),
+        date: now.toISOString().slice(0, 10),
+        time: now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+        direction,
+        amount,
+        reason,
+        staffName: activeStaff.name,
+        staffId: activeStaff.id,
+        staffRole: activeStaff.role
+      });
+
+      document.getElementById('cashDiffAmountInput').value = '';
+      document.getElementById('cashDiffReasonInput').value = '';
+      updateReconciliationBox();
+      alert(`⚖️ Cash difference (${direction === 'ADD' ? '+' : '-'}₹${amount.toFixed(2)}) logged by ${activeStaff.name}.`);
+    }
+
+    function renderCashLedgerLog() {
+      const tbody = document.getElementById('cashLedgerTableBody');
+      const countEl = document.getElementById('cashLedgerCount');
+      if (!tbody || typeof ShalomERPCore === 'undefined') return;
+
+      const transfers = ShalomERPCore.getCashTransfers().map(t => ({
+        timestamp: t.timestamp,
+        date: t.date,
+        time: t.time || '',
+        badge: '🏦 BANK DEPOSIT',
+        color: '#38bdf8',
+        details: t.bankOrDetails || 'Bank Deposit',
+        amountStr: `-₹${Number(t.amount || 0).toFixed(2)}`,
+        staff: `${t.staffName || 'Staff'} (${t.staffRole || ''})`
+      }));
+
+      const diffs = ShalomERPCore.getCashDifferences().map(d => ({
+        timestamp: d.timestamp,
+        date: d.date,
+        time: d.time || '',
+        badge: d.direction === 'ADD' ? '➕ CASH SURPLUS' : '➖ CASH SHORTAGE',
+        color: d.direction === 'ADD' ? '#34d399' : '#fbbf24',
+        details: d.reason || '-',
+        amountStr: `${d.direction === 'ADD' ? '+' : '-'}₹${Number(d.amount || 0).toFixed(2)}`,
+        staff: `${d.staffName || 'Staff'} (${d.staffRole || ''})`
+      }));
+
+      const combined = [...transfers, ...diffs].sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+      if (countEl) countEl.innerText = combined.length;
+
+      if (!combined.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:18px;">No bank deposits or cash difference adjustments logged yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = combined.slice(0, 40).map(row => `
+        <tr>
+          <td style="font-size:0.8rem;"><strong>${row.date}</strong><br><span style="color:var(--text-muted);">${row.time}</span></td>
+          <td><span style="color:${row.color}; font-weight:800; font-size:0.76rem;">${row.badge}</span></td>
+          <td style="font-size:0.84rem;">${row.details}</td>
+          <td style="font-weight:800; color:${row.color};">${row.amountStr}</td>
+          <td style="font-size:0.8rem; color:#e2e8f0;">${row.staff}</td>
+        </tr>
+      `).join('');
     }
 
     // ========================================================================

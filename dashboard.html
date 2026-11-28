@@ -2527,6 +2527,7 @@
 
 
   <!-- Product Catalog & Admin-Only ERP Engines -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/xlsx.full.min.js"></script>
   <script src="js/products.js"></script>
   <script src="js/erp-core.js"></script>
   <script src="js/admin-cost-data.js"></script>
@@ -2863,7 +2864,9 @@
           syncLiveExpenses(),
           (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncPurchasesFromCloud() : Promise.resolve()),
           (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncPaymentsFromCloud() : Promise.resolve()),
-          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncStockMovementsFromCloud() : Promise.resolve())
+          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncStockMovementsFromCloud() : Promise.resolve()),
+          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncCashTransfersFromCloud() : Promise.resolve()),
+          (typeof ShalomERPCore !== 'undefined' ? ShalomERPCore.syncCashDifferencesFromCloud() : Promise.resolve())
         ]);
         recalculateDashboardMetrics();
         if (label) label.textContent = "Cloud Live";
@@ -3128,9 +3131,14 @@
       });
 
       // 5. Total Cash in Register & Bank Balance
-      // Starting float + Cash Sales - Cash Expenses
-      const netCashDrawer = Math.max(0, cashSalesToday - expensesToday);
-      const bankTotal = totalBankSalesAllTime;
+      // Starting float + Cash Sales - Cash Expenses - Bank Deposits +/- Cash Differences
+      const cashTransfers = (typeof ShalomERPCore !== 'undefined') ? ShalomERPCore.getCashTransfers() : [];
+      const cashDiffs = (typeof ShalomERPCore !== 'undefined') ? ShalomERPCore.getCashDifferences() : [];
+      const totalBankDeposits = cashTransfers.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const netCashDiff = cashDiffs.reduce((s, d) => s + (d.direction === 'ADD' ? (Number(d.amount) || 0) : -(Number(d.amount) || 0)), 0);
+
+      const netCashDrawer = Math.max(0, cashSalesToday - expensesToday - totalBankDeposits + netCashDiff);
+      const bankTotal = totalBankSalesAllTime + totalBankDeposits;
       const combinedLiquidity = netCashDrawer + bankTotal;
 
       // Calculate Profit Margins for benchmark fallbacks
