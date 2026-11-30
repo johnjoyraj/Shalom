@@ -167,7 +167,9 @@
             <h3 class="erp-card-title" style="margin:0;">🧾 Create Purchase Invoice (Stock Inward)</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <input type="file" id="purXlsFileInput" accept=".xls,.xlsx,.csv" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromXLS(event)">
-              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="document.getElementById('purXlsFileInput').click()">📥 Import from XLS</button>
+              <input type="file" id="purPdfFileInput" accept=".pdf" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromPDF(event)">
+              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="document.getElementById('purXlsFileInput').click()">📥 Import XLS</button>
+              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border-color:#38bdf8;" onclick="document.getElementById('purPdfFileInput').click()">📄 Upload PDF Bill</button>
               <button type="button" class="hero-btn" style="padding:6px 10px; font-size:0.78rem;" onclick="ShalomAdminERP.downloadPurchaseXLSTemplate()">⬇️ XLS Template</button>
             </div>
           </div>
@@ -505,6 +507,122 @@
     reader.readAsArrayBuffer(file);
   }
 
+  async function importPurchaseFromPDF(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    if (typeof pdfjsLib === "undefined") {
+      alert("PDF parser library is still loading or offline. Please check internet connection and try again.");
+      return;
+    }
+
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+
+      const allLines = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const byY = new Map();
+        tc.items.forEach(item => {
+          const y = Math.round(item.transform[5] / 4) * 4;
+          if (!byY.has(y)) byY.set(y, []);
+          byY.get(y).push({ x: item.transform[4], str: item.str });
+        });
+        Array.from(byY.keys()).sort((a, b) => b - a).forEach(y => {
+          const lineText = byY.get(y).sort((a, b) => a.x - b.x).map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
+          if (lineText) allLines.push(lineText);
+        });
+      }
+
+      const fullText = allLines.join("\n");
+      const billMatch = fullText.match(/(?:Invoice|Bill|PO)\s*(?:No\.?|Number|#)?\s*[:\-]?\s*([A-Z0-9\-\/]{3,24})/i);
+      const dateMatch = fullText.match(/(\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/);
+      const supMatch = fullText.match(/(?:Supplier|Vendor|From|M\/s\.?)\s*[:\-]?\s*([A-Za-z0-9\s&.,]{3,45})/i);
+
+      let detectedDate = "";
+      if (dateMatch) {
+        const dStr = dateMatch[1];
+        if (/^\d{4}/.test(dStr)) detectedDate = dStr.replace(/\//g, "-");
+        else {
+          const parts = dStr.split(/[\/\-]/);
+          if (parts.length === 3) {
+            const yr = parts[2].length === 2 ? "20" + parts[2] : parts[2];
+            detectedDate = `${yr}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+          }
+        }
+      }
+
+      const products = getProducts();
+      const byCode = new Map();
+      products.forEach(p => { if (p.code) byCode.set(String(p.code).trim().toLowerCase(), p); });
+
+      let matched = 0;
+      allLines.forEach(line => {
+        if (line.length < 4) return;
+        const lower = line.toLowerCase();
+        if (/total|subtotal|cgst|sgst|igst|invoice|bill no|gstin|phone|address/i.test(lower) && !/\d+\s+\d+/.test(line)) return;
+
+        let prod = null;
+        const tokens = line.split(/\s+/);
+        for (const t of tokens) {
+          if (t.length >= 4 && byCode.has(t.toLowerCase())) { prod = byCode.get(t.toLowerCase()); break; }
+        }
+        if (!prod) {
+          const upper = line.toUpperCase();
+          prod = products.find(p => p.name && p.name.length >= 5 && upper.includes(p.name.toUpperCase()));
+        }
+
+        if (prod) {
+          const nums = (line.match(/\b\d+(?:\.\d{1,2})?\b/g) || []).map(Number).filter(n => !isNaN(n) && n > 0 && n < 1000000);
+          const meta = ShalomERPCore.getProductCostMeta(prod);
+          let qty = 1, unitCost = meta.purchasePrice || 0, gstRate = meta.gstRate || 0;
+          if (nums.length >= 2) {
+            const smallInt = nums.find(n => Number.isInteger(n) && n >= 1 && n <= 500);
+            if (smallInt) qty = smallInt;
+            const costCandidate = nums.find(n => n !== qty && n !== Number(prod.code));
+            if (costCandidate) unitCost = costCandidate;
+          }
+          const gstHit = nums.find(n => [5, 12, 18, 28].includes(n) && line.includes("%"));
+          if (gstHit) gstRate = gstHit;
+
+          state.purchaseCart.push({
+            productId: prod.id,
+            code: prod.code || "",
+            name: prod.name,
+            qty,
+            unitCost,
+            gstRate,
+            hsnCode: meta.hsnCode || "",
+            taxInclusive: meta.purchaseTaxInclusive === "Inclusive"
+          });
+          matched++;
+        }
+      });
+
+      renderPurchasesModule();
+      if (supMatch && supMatch[1]) {
+        const supEl = document.getElementById("purNewSupplierName");
+        if (supEl) supEl.value = supMatch[1].trim();
+      }
+      if (billMatch && billMatch[1]) {
+        const billEl = document.getElementById("purBillNo");
+        if (billEl) billEl.value = billMatch[1].trim();
+      }
+      if (detectedDate && /^\d{4}-\d{2}-\d{2}$/.test(detectedDate)) {
+        const dateEl = document.getElementById("purDate");
+        if (dateEl) dateEl.value = detectedDate;
+      }
+
+      alert(`📄 PDF Purchase Bill Parsed (${pdf.numPages} page(s)):\n• ${matched} catalog item(s) matched & formatted into Purchase Entry\n• Bill No: ${billMatch ? billMatch[1] : "Auto"}\n• Supplier: ${supMatch ? supMatch[1].trim() : "Select manually"}\n\nPlease review quantities & unit costs before saving.`);
+    } catch (err) {
+      alert("Could not parse PDF purchase bill: " + err.message);
+    } finally {
+      event.target.value = "";
+    }
+  }
+
   function printPurchaseVoucher(purchaseId) {
     const p = getPurchases().find(x => x.id === purchaseId);
     if (!p) return;
@@ -803,8 +921,9 @@
 
       <div class="erp-grid-2">
         <div class="erp-card">
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-            <input type="text" class="erp-input" style="flex:1; min-width:160px;" placeholder="Search item / barcode..." value="${esc(state.valSearch)}" oninput="ShalomAdminERP.setValFilter('valSearch', this.value.toLowerCase())">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
+            <input type="text" id="valSearchInput" class="erp-input" style="flex:1; min-width:160px;" placeholder="Search item / barcode..." value="${esc(state.valSearch)}" oninput="ShalomAdminERP.setValFilter('valSearch', this.value.toLowerCase())">
+            <button type="button" class="hero-btn primary" style="padding:7px 12px; font-size:0.8rem;" onclick="ShalomAdminERP.openAdminBarcodeScanner()">📷 Scan Barcode</button>
             <select class="erp-input" style="width:auto;" onchange="ShalomAdminERP.setValFilter('valCategory', this.value)"><option value="ALL">All Categories</option>${catOptions}</select>
             <select class="erp-input" style="width:auto;" onchange="ShalomAdminERP.setValFilter('valFilter', this.value)">
               <option value="ALL" ${state.valFilter === "ALL" ? "selected" : ""}>All Items</option>
@@ -815,10 +934,10 @@
           <div style="overflow-x:auto; max-height:480px;">
             <table class="erp-table">
               <thead><tr><th>Product</th><th>Stock</th><th>Purchase Cost</th><th>Sale Price</th><th>Cost Value</th><th>Retail Value</th><th>Action</th></tr></thead>
-              <tbody>${tableRows}</tbody>
+              <tbody id="valTableBody">${tableRows}</tbody>
             </table>
           </div>
-          <div style="font-size:0.78rem; color:#94a3b8; margin-top:8px;">Showing top ${Math.min(120, rows.length)} of ${rows.length} matching items.</div>
+          <div id="valCountInfo" style="font-size:0.78rem; color:#94a3b8; margin-top:8px;">Showing top ${Math.min(120, rows.length)} of ${rows.length} matching items.</div>
         </div>
 
         <div class="erp-card">
@@ -869,6 +988,83 @@
     }
     if (typeof recalculateDashboardMetrics === "function") recalculateDashboardMetrics();
     renderValuationModule();
+  }
+
+  function updateValuationTableOnly() {
+    const tbody = document.getElementById("valTableBody");
+    const info = document.getElementById("valCountInfo");
+    if (!tbody) return renderValuationModule();
+    const products = getProducts();
+    const rows = [];
+    products.forEach(p => {
+      const qty = ShalomERPCore.getLiveStock(p);
+      const meta = ShalomERPCore.getProductCostMeta(p);
+      const retailPrice = Number(p.price) || 0;
+      const retailVal = qty * retailPrice;
+      const costVal = meta.isAvailable ? qty * meta.purchasePrice : 0;
+      const cat = p.categoryName || p.category || "Other";
+      const matchSearch = !state.valSearch || p.name.toLowerCase().includes(state.valSearch) || (p.code || "").toLowerCase().includes(state.valSearch);
+      const matchCat = state.valCategory === "ALL" || cat === state.valCategory;
+      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "MISSING_COST" && !meta.isAvailable) || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
+      if (matchSearch && matchCat && matchFilter) rows.push({ p, qty, meta, retailPrice, retailVal, costVal });
+    });
+    tbody.innerHTML = rows.slice(0, 120).map(({ p, qty, meta, retailPrice, retailVal, costVal }) => `
+      <tr>
+        <td><strong>${esc(p.name)}</strong><br><small style="color:#94a3b8;">${esc(p.code || p.id)} | HSN: ${esc(meta.hsnCode || "N/A")}</small></td>
+        <td>${qty}</td>
+        <td>${meta.isAvailable ? fmt(meta.purchasePrice) : '<span class="kpi-badge badge-payable">Unavailable</span>'}</td>
+        <td>${fmt(retailPrice)}</td>
+        <td><strong>${meta.isAvailable ? fmt(costVal) : "—"}</strong></td>
+        <td>${fmt(retailVal)}</td>
+        <td><button class="hero-btn" style="padding:4px 8px; font-size:0.75rem;" onclick="ShalomAdminERP.promptStockCostAdjust('${esc(p.id)}')">✏️ Adjust</button></td>
+      </tr>`).join("");
+    if (info) info.textContent = `Showing top ${Math.min(120, rows.length)} of ${rows.length} matching items.`;
+  }
+
+  let adminScannerInstance = null;
+  async function openAdminBarcodeScanner() {
+    const modal = document.getElementById("adminCamScannerModal");
+    const status = document.getElementById("adminCamStatus");
+    if (!modal || typeof Html5Qrcode === "undefined") {
+      alert("Camera barcode scanner is not available.");
+      return;
+    }
+    modal.classList.add("open");
+    if (status) status.textContent = "📷 Starting camera... Point at product barcode.";
+    try {
+      adminScannerInstance = new Html5Qrcode("adminQrReader");
+      await adminScannerInstance.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        (decodedText) => {
+          const code = String(decodedText || "").trim();
+          if (!code) return;
+          closeAdminBarcodeScanner();
+          state.valSearch = code.toLowerCase();
+          const inp = document.getElementById("valSearchInput");
+          if (inp) inp.value = code;
+          updateValuationTableOnly();
+          const prod = getProducts().find(p => String(p.code || "").trim().toLowerCase() === state.valSearch || String(p.id || "").toLowerCase() === state.valSearch);
+          if (prod) {
+            promptStockCostAdjust(prod.id);
+          } else {
+            alert(`Scanned "${code}" — filtered in table.`);
+          }
+        },
+        () => {}
+      );
+    } catch (err) {
+      if (status) status.textContent = "⚠️ Camera error: " + err.message;
+    }
+  }
+
+  async function closeAdminBarcodeScanner() {
+    const modal = document.getElementById("adminCamScannerModal");
+    if (adminScannerInstance) {
+      try { await adminScannerInstance.stop(); adminScannerInstance.clear(); } catch (e) {}
+      adminScannerInstance = null;
+    }
+    if (modal) modal.classList.remove("open");
   }
 
   // =========================================================================
@@ -930,7 +1126,7 @@
           <div style="overflow-x:auto; max-height:460px;">
             <table class="erp-table">
               <thead><tr><th>Party</th><th>Type</th><th>Pending Due</th><th>Actions</th></tr></thead>
-              <tbody>${partyRows || '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px;">No matching parties.</td></tr>'}</tbody>
+              <tbody id="ledgerTableBody">${partyRows || '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px;">No matching parties.</td></tr>'}</tbody>
             </table>
           </div>
         </div>
@@ -1189,11 +1385,41 @@
     submitPurchaseInvoice,
     printPurchaseVoucher,
     importPurchaseFromXLS,
+    importPurchaseFromPDF,
     downloadPurchaseXLSTemplate,
     setDateFilter(from, to, tab) { state.dateFrom = from; state.dateTo = to; switchAdminTab(tab); },
     setFY(y) { state.fyStartYear = Number(y); state.dateFrom = ""; state.dateTo = ""; renderPnLModule(); },
-    setValFilter(k, v) { state[k] = v; renderValuationModule(); },
-    setLedgerFilter(k, v) { state[k] = v; renderLedgersModule(); },
+    setValFilter(k, v) { state[k] = v; if (k === "valSearch") updateValuationTableOnly(); else renderValuationModule(); },
+    setLedgerFilter(k, v) {
+      state[k] = v;
+      if (k === "ledgerSearch") {
+        const tbody = document.getElementById("ledgerTableBody");
+        if (tbody) {
+          const allParties = getAllParties();
+          const filtered = allParties.filter(p => {
+            const bal = Number(p.pendingAmount) || 0;
+            if (!state.ledgerShowZero && bal <= 0) return false;
+            if (state.ledgerType !== "ALL" && p.type !== state.ledgerType) return false;
+            if (state.ledgerSearch && !(p.name || "").toLowerCase().includes(state.ledgerSearch) && !(p.mobile || "").includes(state.ledgerSearch)) return false;
+            return true;
+          }).sort((a, b) => (Number(b.pendingAmount) || 0) - (Number(a.pendingAmount) || 0));
+          tbody.innerHTML = filtered.slice(0, 100).map(p => `
+            <tr>
+              <td><strong>${esc(p.name)}</strong><br><small style="color:#94a3b8;">${esc(p.mobile || "No Phone")} • ${esc(p.location || "Gorakhpur")}</small></td>
+              <td><span class="kpi-badge ${p.type === 'Customer' ? 'badge-receivable' : 'badge-payable'}">${esc(p.type)}</span></td>
+              <td style="font-weight:800; color:${p.type === 'Customer' ? '#38bdf8' : '#f87171'};">${fmt(p.pendingAmount)}</td>
+              <td>
+                <button class="hero-btn" style="padding:4px 8px; font-size:0.75rem;" onclick="ShalomAdminERP.recordPartyPayment('${esc(p.id)}')">💳 Pay / Collect</button>
+                <button class="hero-btn" style="padding:4px 8px; font-size:0.75rem;" onclick="ShalomAdminERP.adjustOpeningBalance('${esc(p.id)}')">⚖️ Opening Bal</button>
+              </td>
+            </tr>`).join("") || '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px;">No matching parties.</td></tr>';
+          return;
+        }
+      }
+      renderLedgersModule();
+    },
+    openAdminBarcodeScanner,
+    closeAdminBarcodeScanner,
     promptStockCostAdjust,
     recordPartyPayment,
     adjustOpeningBalance,

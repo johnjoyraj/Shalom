@@ -2525,9 +2525,26 @@
     </div>
   </div>
 
+  <!-- Mobile Camera Barcode Scanner Modal (Admin Stock & Valuation) -->
+  <div class="modal-overlay" id="adminCamScannerModal">
+    <div class="modal-box" style="max-width: 460px;">
+      <div class="modal-header">
+        <h4 class="modal-title">📷 Scan Product Barcode</h4>
+        <button class="modal-close-btn" onclick="ShalomAdminERP.closeAdminBarcodeScanner()">&times;</button>
+      </div>
+      <div id="adminCamStatus" style="font-size: 0.84rem; color: #34d399; margin-bottom: 10px;">Point camera at product barcode to search &amp; update stock...</div>
+      <div id="adminQrReader" style="width: 100%; border-radius: 10px; overflow: hidden; background: #000;"></div>
+      <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+        <button type="button" class="hero-btn" onclick="ShalomAdminERP.closeAdminBarcodeScanner()">Close Camera</button>
+      </div>
+    </div>
+  </div>
+
 
   <!-- Product Catalog & Admin-Only ERP Engines -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="js/html5-qrcode.min.js"></script>
   <script src="js/products.js"></script>
   <script src="js/erp-core.js"></script>
   <script src="js/admin-cost-data.js"></script>
