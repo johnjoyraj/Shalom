@@ -209,14 +209,37 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function saveStockOverrides(showToastMsg = false) {
+  function saveStockOverrides(showToastMsg = false, changedProductIds = null) {
     try {
       const overrides = {};
       SHALOM_PRODUCTS.forEach(p => {
-        overrides[p.id] = p.stock;
+        overrides[p.id] = Number(p.stock) || 0;
       });
       localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(overrides));
-      if (showToastMsg) showToast('Live stock saved to storage!', 'success');
+
+      // Sync changed items (or all overrides) to Firebase /stock
+      const idsToSync = Array.isArray(changedProductIds) ? changedProductIds : null;
+      if (idsToSync && idsToSync.length > 0) {
+        idsToSync.forEach(pid => {
+          const prod = SHALOM_PRODUCTS.find(p => p.id === pid);
+          if (prod) {
+            fetch(`https://adonaibroadcast-11095.firebaseio.com/stock/${encodeURIComponent(pid)}.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ productId: pid, stock: Number(prod.stock) || 0, updatedAt: new Date().toISOString() })
+            }).catch(() => {});
+          }
+        });
+      } else if (showToastMsg) {
+        // Bulk sync compact map if user explicitly clicked Save Live Stock
+        fetch('https://adonaibroadcast-11095.firebaseio.com/stock.json', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(overrides)
+        }).catch(() => {});
+      }
+
+      if (showToastMsg) showToast('Live stock saved & synced to Cloud!', 'success');
     } catch (e) {
       console.warn('Failed to save stock overrides', e);
     }
@@ -278,6 +301,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (product) {
+      if (cameraScanTargetMode === 'STOCK_CHECK') {
+        playScannerBeep();
+        stopMobileScanner();
+        selectProductForStockCheck(product);
+        return;
+      }
       addItemToActiveBill(product);
       playScannerBeep();
       if (el.posBarcodeInput) {
@@ -412,6 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let invScanCooldownTimer = null;
   let isInvScanCooldown = false;
+  let cameraScanTargetMode = 'POS'; // 'POS' or 'STOCK_CHECK'
 
   function onCameraScanSuccess(decodedText) {
     if (!decodedText) return;
@@ -438,6 +468,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (product) {
+      if (cameraScanTargetMode === 'STOCK_CHECK') {
+        playScannerBeep();
+        stopMobileScanner();
+        selectProductForStockCheck(product);
+        return;
+      }
       addItemToActiveBill(product);
       playScannerBeep();
       broadcastScan(product);
@@ -2644,6 +2680,139 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
+  // STOCK CHECK (BARCODE SCAN & ENTER QUANTITY)
+  // =========================================================================
+  let activeStockCheckProduct = null;
+
+  function findProductByBarcodeOrQuery(raw) {
+    const q = String(raw || '').trim();
+    if (!q) return null;
+    const lower = q.toLowerCase();
+    return SHALOM_PRODUCTS.find(p => String(p.code || '').trim().toLowerCase() === lower)
+      || SHALOM_PRODUCTS.find(p => String(p.id || '').trim().toLowerCase() === lower)
+      || SHALOM_PRODUCTS.find(p => (p.name || '').toLowerCase() === lower)
+      || SHALOM_PRODUCTS.find(p => (p.name || '').toLowerCase().includes(lower));
+  }
+
+  function selectProductForStockCheck(product) {
+    activeStockCheckProduct = product;
+    const box = document.getElementById('stockCheckProductBox');
+    const qtyInput = document.getElementById('stockCheckQtyInput');
+    const applyBtn = document.getElementById('stockCheckApplyBtn');
+    if (!product) {
+      if (box) box.style.display = 'none';
+      if (qtyInput) { qtyInput.value = ''; qtyInput.disabled = true; }
+      if (applyBtn) applyBtn.disabled = true;
+      return;
+    }
+
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong>${product.name}</strong>
+            <span style="margin-left:8px; font-size:0.78rem; color:#5b6f65;">SKU: ${product.code || product.id} • ${product.categoryName || ''} • ₹${product.price}</span>
+          </div>
+          <div>Current System Stock: <strong style="font-size:1rem; color:${product.stock > 0 ? '#059669' : '#dc2626'};">${product.stock}</strong></div>
+        </div>`;
+    }
+    if (qtyInput) {
+      qtyInput.disabled = false;
+      qtyInput.value = product.stock;
+      qtyInput.focus();
+      qtyInput.select();
+    }
+    if (applyBtn) applyBtn.disabled = false;
+  }
+
+  function applyStockCheckQuantity() {
+    if (!activeStockCheckProduct) return;
+    const qtyInput = document.getElementById('stockCheckQtyInput');
+    const barcodeInput = document.getElementById('stockCheckBarcodeInput');
+    const newQty = Math.max(0, parseInt(qtyInput.value, 10));
+    if (isNaN(newQty)) {
+      showToast('Please enter a valid quantity (0 or greater).', 'error');
+      return;
+    }
+
+    const prevQty = Number(activeStockCheckProduct.stock) || 0;
+    activeStockCheckProduct.stock = newQty;
+    activeStockCheckProduct.inStock = newQty > 0;
+    saveStockOverrides(false, [activeStockCheckProduct.id]);
+    renderStockTable();
+    updateKpis();
+
+    const movId = `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    fetch(`https://adonaibroadcast-11095.firebaseio.com/stock_movements/${movId}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: movId,
+        timestamp: new Date().toISOString(),
+        date: new Date().toISOString().slice(0, 10),
+        type: 'STOCK_CHECK',
+        productId: activeStockCheckProduct.id,
+        productCode: activeStockCheckProduct.code || '',
+        productName: activeStockCheckProduct.name,
+        qtyDelta: newQty - prevQty,
+        prevStock: prevQty,
+        newStock: newQty,
+        reason: 'Barcode Stock Check',
+        staffName: 'Admin'
+      })
+    }).catch(() => {});
+
+    showToast(`Stock updated: ${activeStockCheckProduct.name} (${prevQty} → ${newQty})`, 'success');
+    activeStockCheckProduct = null;
+    if (qtyInput) { qtyInput.value = ''; qtyInput.disabled = true; }
+    const applyBtn = document.getElementById('stockCheckApplyBtn');
+    if (applyBtn) applyBtn.disabled = true;
+    const box = document.getElementById('stockCheckProductBox');
+    if (box) box.style.display = 'none';
+    if (barcodeInput) {
+      barcodeInput.value = '';
+      barcodeInput.focus();
+    }
+  }
+
+  function initStockCheckControls() {
+    const barcodeInput = document.getElementById('stockCheckBarcodeInput');
+    const qtyInput = document.getElementById('stockCheckQtyInput');
+    const applyBtn = document.getElementById('stockCheckApplyBtn');
+    const camBtn = document.getElementById('stockCheckCamBtn');
+
+    barcodeInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const prod = findProductByBarcodeOrQuery(barcodeInput.value);
+        if (prod) {
+          playScannerBeep();
+          selectProductForStockCheck(prod);
+        } else {
+          showToast(`No product found for "${barcodeInput.value}"`, 'error');
+        }
+      }
+    });
+
+    qtyInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyStockCheckQuantity();
+      }
+    });
+
+    applyBtn?.addEventListener('click', applyStockCheckQuantity);
+    camBtn?.addEventListener('click', () => {
+      cameraScanTargetMode = 'STOCK_CHECK';
+      openMobileScanner();
+    });
+    el.posOpenMobileScannerBtn?.addEventListener('click', () => {
+      cameraScanTargetMode = 'POS';
+    });
+  }
+
+  // =========================================================================
   // INIT
   // =========================================================================
 
@@ -2654,6 +2823,7 @@ document.addEventListener('DOMContentLoaded', () => {
     populatePosItemSelect();
     renderActiveBillTable();
     renderStockTable();
+    initStockCheckControls();
     renderBillHistoryTable();
     renderOnlineOrders();
     if (typeof shalomOrderQueue !== 'undefined') {

@@ -139,6 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   function init() {
     try { loadStockOverrides(); } catch (e) { console.warn('Stock overrides error', e); }
+    syncStockFromCloud();
     try { populateGorakhpurAreas(); } catch (e) { console.warn('Gorakhpur areas error', e); }
     try { renderMainMenu(); } catch (e) { console.warn('Main menu error', e); }
     try { renderCategories(); } catch (e) { console.warn('Categories error', e); }
@@ -302,7 +303,10 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="dropdown-featured-col">
               <div class="dropdown-section-heading">Popular Items</div>
               <div class="dropdown-featured-grid">
-                ${cat.featuredItems.filter(item => item.stock > 0).map(item => `
+                ${cat.featuredItems.filter(item => {
+                  const live = SHALOM_PRODUCTS.find(p => p.id === item.id);
+                  return (live ? Number(live.stock) : Number(item.stock)) > 0;
+                }).map(item => `
                   <div class="dropdown-product-chip" data-product-id="${item.id}" data-cat="${cat.id}">
                     <div class="chip-info">
                       <span class="chip-name" title="${item.name}">${item.name}</span>
@@ -1383,8 +1387,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const digitsOnly = raw.replace(/\D/g, '');
     const strippedLeadingZeros = digitsOnly.replace(/^0+/, '');
 
+    const inStockPool = SHALOM_PRODUCTS.filter(p => Number(p.stock) > 0);
+
     // 1. Exact match on code or id
-    let product = SHALOM_PRODUCTS.find(p => {
+    let product = inStockPool.find(p => {
       const pCode = (p.code || '').toLowerCase().trim();
       const pId = (p.id || '').toLowerCase().trim();
       return pCode === query || pId === query;
@@ -1393,7 +1399,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 2. Numeric match (EAN-13, UPC-A, barcode digits)
     if (digitsOnly.length >= 4) {
-      product = SHALOM_PRODUCTS.find(p => {
+      product = inStockPool.find(p => {
         const pDigits = (p.code || '').replace(/\D/g, '');
         if (!pDigits) return false;
         if (pDigits === digitsOnly) return true;
@@ -1405,7 +1411,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 3. Match code without prefix (e.g. SKU0012 -> 0012 or 12)
     if (raw.length >= 3) {
-      product = SHALOM_PRODUCTS.find(p => {
+      product = inStockPool.find(p => {
         const pCode = (p.code || '').toLowerCase();
         return pCode.endsWith(query) || query.endsWith(pCode);
       });
@@ -1414,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 4. Keyword fallback in title
     if (query.length >= 3) {
-      product = SHALOM_PRODUCTS.find(p => p.name.toLowerCase().includes(query));
+      product = inStockPool.find(p => p.name.toLowerCase().includes(query));
       if (product) return product;
     }
 
@@ -2193,12 +2199,51 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
       const overrides = JSON.parse(saved);
       SHALOM_PRODUCTS.forEach(p => {
         if (overrides[p.id] !== undefined) {
-          p.stock = overrides[p.id];
-          p.inStock = p.stock > 0;
+          const val = (typeof overrides[p.id] === 'object' && overrides[p.id] !== null)
+            ? Number(overrides[p.id].stock)
+            : Number(overrides[p.id]);
+          if (!isNaN(val)) {
+            p.stock = Math.max(0, val);
+            p.inStock = p.stock > 0;
+          }
         }
       });
     } catch (e) {
       console.warn('Failed to load stock overrides', e);
+    }
+  }
+
+  async function syncStockFromCloud() {
+    try {
+      const resp = await fetch('https://adonaibroadcast-11095.firebaseio.com/stock.json', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const cloudStock = await resp.json();
+      if (!cloudStock || typeof cloudStock !== 'object') return;
+
+      const overrides = {};
+      try {
+        const saved = localStorage.getItem(STOCK_STORAGE_KEY);
+        if (saved) Object.assign(overrides, JSON.parse(saved));
+      } catch (e) {}
+
+      let changed = false;
+      Object.keys(cloudStock).forEach(pid => {
+        const entry = cloudStock[pid];
+        const qty = (typeof entry === 'object' && entry !== null) ? Number(entry.stock) : Number(entry);
+        if (!isNaN(qty)) {
+          overrides[pid] = Math.max(0, qty);
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(overrides));
+        loadStockOverrides();
+        renderCategoryBar();
+        renderProducts();
+      }
+    } catch (e) {
+      console.warn('Cloud stock sync skipped (offline):', e);
     }
   }
 
