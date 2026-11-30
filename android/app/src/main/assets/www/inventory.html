@@ -1055,6 +1055,19 @@
     /* =========================================================================
        PRINT MEDIA QUERY: STRICT 2-INCH (58MM) THERMAL & BARCODE STICKERS
        ========================================================================= */
+    @media (max-width: 768px) {
+      html, body {
+        overflow-x: hidden;
+      }
+      .erp-table-wrap, .pos-card {
+        overflow-x: auto;
+      }
+      #erpSearchInput, #histSearchInput, #stockCheckBarcodeInput {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+    }
+
     @media print {
       body {
         margin: 0 !important;

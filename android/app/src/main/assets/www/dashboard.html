@@ -1490,7 +1490,7 @@
 
     .feed-meta {
       font-size: 0.74rem;
-      color: var(--text-dim);
+      color: #b8cec4;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -1651,11 +1651,11 @@
     }
     .erp-grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
       gap: 18px;
     }
     .erp-card {
-      background: rgba(8, 45, 32, 0.88);
+      background: rgba(8, 45, 32, 0.92);
       border: 1px solid rgba(212, 175, 55, 0.28);
       border-radius: 14px;
       padding: 18px;
@@ -1668,25 +1668,32 @@
     }
     .erp-form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
       gap: 10px;
     }
     .erp-label {
       display: block;
       font-size: 0.76rem;
       font-weight: 700;
-      color: #94a3b8;
+      color: #cbd5e1;
       margin-bottom: 4px;
     }
     .erp-input {
       width: 100%;
       padding: 8px 10px;
       background: #031810;
-      color: #fff;
+      color: #ffffff;
       border: 1px solid #3d6052;
       border-radius: 8px;
       font-size: 0.85rem;
       box-sizing: border-box;
+    }
+    select.erp-input option, select option {
+      background: #062b1e;
+      color: #ffffff;
+    }
+    .erp-input::placeholder {
+      color: #9fb8ad;
     }
     .erp-table {
       width: 100%;
@@ -1726,12 +1733,53 @@
     }
     .erp-stat-pill span {
       font-size: 0.75rem;
-      color: #94a3b8;
+      color: #cbd5e1;
       font-weight: 600;
     }
     .erp-stat-pill strong {
       font-size: 1.05rem;
       color: #fff;
+    }
+    @media (max-width: 768px) {
+      header.dashboard-header {
+        flex-wrap: wrap;
+        padding: 10px 12px;
+        gap: 10px;
+        height: auto;
+      }
+      .header-nav-tabs, .header-controls {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+      }
+      .dashboard-container {
+        padding: 12px 10px;
+      }
+      .dashboard-hero-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 16px;
+        gap: 12px;
+      }
+      .hero-quick-actions {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+      .erp-subnav {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+      }
+      .erp-subnav-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .erp-grid-2, .erp-form-grid, .kpi-grid, .two-col-grid {
+        grid-template-columns: 1fr !important;
+      }
+      .erp-card {
+        padding: 12px;
+      }
     }
   </style>
 </head>

@@ -2289,7 +2289,7 @@ window.onManualMapsUrlInput = function (val) {
   if (previewEl) {
     if (trimmed.startsWith('http')) {
       previewEl.style.display = 'block';
-      previewEl.innerHTML = `<a href="${trimmed}" target="_blank" style="color: #7dd3fc; text-decoration: underline;">🗺️ Open Location Link in Google Maps ↗</a>`;
+      previewEl.innerHTML = `<a href="${trimmed}" target="_blank" style="color: #0369a1; font-weight: 700; text-decoration: underline;">🗺️ Open Location Link in Google Maps ↗</a>`;
     } else {
       previewEl.style.display = 'none';
     }
@@ -2331,7 +2331,7 @@ window.captureDeliveryGeolocation = function (silent = false) {
       if (statusEl) statusEl.innerHTML = `✅ Location captured: <strong>${lat}, ${lng}</strong> (Will be sent to billing staff)`;
       if (previewEl) {
         previewEl.style.display = 'block';
-        previewEl.innerHTML = `<a href="${mapsUrl}" target="_blank" style="color: #7dd3fc; text-decoration: underline;">🗺️ Verify Pin on Google Maps ↗</a>`;
+        previewEl.innerHTML = `<a href="${mapsUrl}" target="_blank" style="color: #0369a1; font-weight: 700; text-decoration: underline;">🗺️ Verify Pin on Google Maps ↗</a>`;
       }
       if (!silent && typeof showToast === 'function') {
         showToast('Delivery GPS location attached to your order!', 'success');
