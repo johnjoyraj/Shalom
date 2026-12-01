@@ -16,6 +16,7 @@ const STORE_CONFIG = {
   email: "shalomkeralagkp@gmail.com",
   upiId: "7379325499@ybl",
   razorpayUrl: "https://razorpay.me/@shalomconnect2027",
+  razorpayKeyId: "rzp_live_U6qvORraoz1hJq",
   gstin: "09AABCS7379R1ZM",
   deliveryOptions: [
     {

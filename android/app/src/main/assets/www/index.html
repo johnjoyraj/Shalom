@@ -24,6 +24,7 @@
   
   <!-- QR Code Library CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
 
@@ -421,19 +422,19 @@
           <!-- Column 2: Razorpay, UPI Apps & Verification -->
           <div class="upi-actions-column">
 
-            <!-- Razorpay.me Gateway Card -->
+            <!-- Razorpay Standard Checkout Card -->
             <div id="razorpayGatewayCard" style="background: linear-gradient(135deg, #072654, #0c3b7a); border: 1.5px solid #3b82f6; border-radius: 12px; padding: 14px; margin-bottom: 14px; color: #ffffff;">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
                 <div>
                   <div style="font-weight: 800; font-size: 0.95rem; color: #ffffff;">💳 Pay Online via Razorpay</div>
-                  <div style="font-size: 0.76rem; color: #bfdbfe;">UPI, Cards, Netbanking &amp; Wallets • <strong>razorpay.me/@shalomconnect2027</strong></div>
+                  <div style="font-size: 0.76rem; color: #bfdbfe;">UPI, Cards, Netbanking &amp; Wallets • Exact Amount Locked</div>
                 </div>
               </div>
-              <a href="https://razorpay.me/@shalomconnect2027" target="_blank" rel="noopener noreferrer" id="payRazorpayBtn" class="btn btn-block" style="background: #2563eb; color: #ffffff; border: 1px solid #60a5fa; font-weight: 800; text-decoration: none; text-align: center; padding: 11px 14px; border-radius: 8px; display: block;">
-                💳 Pay <span id="razorpayPayAmount">₹0</span> on Razorpay ↗
-              </a>
+              <button type="button" id="payRazorpayBtn" class="btn btn-block" style="background: #2563eb; color: #ffffff; border: 1px solid #60a5fa; font-weight: 800; text-align: center; padding: 11px 14px; border-radius: 8px; display: block; width: 100%; cursor: pointer;">
+                💳 Pay <span id="razorpayPayAmount">₹0</span> via Razorpay →
+              </button>
               <div style="font-size: 0.72rem; color: #dbeafe; margin-top: 6px; text-align: center;">
-                Amount is copied automatically — enter it on Razorpay, then paste your Payment ID / UTR below.
+                Opens Razorpay Checkout with your exact bill amount pre-filled. <a href="https://razorpay.me/@shalomconnect2027" target="_blank" rel="noopener noreferrer" style="color: #93c5fd; text-decoration: underline;">Fallback Link ↗</a>
               </div>
             </div>
 

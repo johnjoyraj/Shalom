@@ -1709,13 +1709,53 @@ document.addEventListener('DOMContentLoaded', () => {
     const rzpBtn = document.getElementById('payRazorpayBtn');
     if (rzpBtn) {
       const rzpBase = (window.STORE_CONFIG && window.STORE_CONFIG.razorpayUrl) || 'https://razorpay.me/@shalomconnect2027';
-      rzpBtn.href = rzpBase;
+      const rzpKey = (window.STORE_CONFIG && window.STORE_CONFIG.razorpayKeyId) || 'rzp_live_U6qvORraoz1hJq';
       rzpBtn.onclick = () => {
-        if (order && order.payment) order.payment.method = 'Razorpay (razorpay.me/@shalomconnect2027)';
-        try {
-          if (navigator.clipboard) navigator.clipboard.writeText(String(grandTotal));
-        } catch (e) {}
-        showToast(`Amount ₹${grandTotal} copied! Enter ₹${grandTotal} on Razorpay & paste Payment ID below.`, 'info');
+        if (typeof window.Razorpay !== 'undefined' && rzpKey) {
+          const cleanPhone = String(order.customer?.phone || '').replace(/\D/g, '').slice(-10);
+          const rzp = new window.Razorpay({
+            key: rzpKey,
+            amount: Math.round(Number(grandTotal) * 100),
+            currency: 'INR',
+            name: 'Shalom Kerala Stores',
+            description: `Order ${order.orderId}`,
+            prefill: {
+              name: order.customer?.name || '',
+              email: order.customer?.email || '',
+              contact: cleanPhone ? `+91${cleanPhone}` : ''
+            },
+            notes: {
+              order_id: order.orderId,
+              delivery_type: order.delivery?.type || 'pickup'
+            },
+            theme: {
+              color: '#0c3c2e'
+            },
+            handler: function (response) {
+              if (order && order.payment) {
+                order.payment.method = 'Razorpay Checkout';
+              }
+              const payId = (response && response.razorpay_payment_id) || `RZP-${Date.now()}`;
+              showToast(`Payment successful (${payId})! Finalizing order...`, 'success');
+              finalizePaymentAndShowInvoice(payId);
+            },
+            modal: {
+              ondismiss: function () {
+                showToast('Razorpay checkout closed. You can retry or use UPI below.', 'info');
+              }
+            }
+          });
+          rzp.on('payment.failed', function (resp) {
+            const errMsg = (resp && resp.error && resp.error.description) || 'Payment failed or cancelled.';
+            showToast(`Razorpay: ${errMsg}`, 'error');
+          });
+          rzp.open();
+        } else {
+          if (order && order.payment) order.payment.method = 'Razorpay (razorpay.me/@shalomconnect2027)';
+          try { if (navigator.clipboard) navigator.clipboard.writeText(String(grandTotal)); } catch (e) {}
+          window.open(rzpBase, '_blank');
+          showToast(`Amount ₹${grandTotal} copied! Enter ₹${grandTotal} on Razorpay & paste Payment ID below.`, 'info');
+        }
       };
     }
     if (elements.upiOrderIdDisplay) {
