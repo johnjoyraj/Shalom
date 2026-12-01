@@ -1869,13 +1869,15 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
     const delivery = order.delivery || {};
     const totals = order.totals || {};
 
+    const isRazorpayPaid = order.payment && order.payment.method === 'Razorpay Checkout';
+
     elements.invoiceContainer.innerHTML = `
       <div class="gst-tax-invoice" style="border: 2px solid #d4af37; border-radius: 16px; padding: 32px; background: #fff; max-width: 640px; margin: 0 auto; box-shadow: 0 10px 30px rgba(6, 40, 30, 0.08);">
         <div style="text-align: center; margin-bottom: 24px;">
-          <div style="font-size: 3rem; margin-bottom: 8px;">⏳</div>
-          <h2 style="color: #0c3c2e; margin: 0 0 6px 0; font-family: var(--font-serif);">Order Sent to Store Counter!</h2>
-          <div style="display: inline-block; background: #fef3c7; color: #92400e; padding: 6px 14px; border-radius: 20px; font-weight: 800; font-size: 0.8rem; margin-top: 6px;">
-            AWAITING STORE CONFIRMATION & PAYMENT VERIFICATION
+          <div style="font-size: 3rem; margin-bottom: 8px;">${isRazorpayPaid ? '✅' : '⏳'}</div>
+          <h2 style="color: #0c3c2e; margin: 0 0 6px 0; font-family: var(--font-serif);">${isRazorpayPaid ? 'Payment Received Successfully!' : 'Order Sent to Store Counter!'}</h2>
+          <div style="display: inline-block; background: ${isRazorpayPaid ? '#d1fae5; color: #065f46' : '#fef3c7; color: #92400e'}; padding: 6px 14px; border-radius: 20px; font-weight: 800; font-size: 0.8rem; margin-top: 6px;">
+            ${isRazorpayPaid ? 'RAZORPAY PAYMENT VERIFIED • SENT TO STORE COUNTER' : 'AWAITING STORE CONFIRMATION & PAYMENT VERIFICATION'}
           </div>
           <p style="color: #5b6f65; font-size: 0.88rem; margin: 12px 0 0 0;">
             Thank you, <strong>${customer.name || 'Customer'}</strong>! Your order request has been received by <strong>Shalom Kerala Stores</strong>.
