@@ -1979,7 +1979,7 @@
     <!-- ====================================================================
          VIEW 4: CUSTOMER ORDERS (APPROVAL & COMPLETION)
          ==================================================================== -->
-    <div class="pos-view" id="viewOnlineOrders">
+    <div class="pos-view" id="viewOnlineOrders" style="flex-direction: column; padding: 20px 24px; overflow-y: auto; gap: 12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div>
           <h2 style="margin:0; color:#fff; font-size:1.25rem; display:flex; align-items:center; gap:8px;">
@@ -2000,7 +2000,7 @@
         </div>
       </div>
 
-      <div id="posOnlineOrdersContainer" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap:16px;">
+      <div id="posOnlineOrdersContainer" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap:16px; width:100%; align-items:start;">
         <!-- Populated dynamically -->
       </div>
     </div>
@@ -2316,6 +2316,15 @@
       syncExpensesFromCloud();
       syncCashLedgerFromCloud();
       syncOnlineOrdersFromCloud();
+      if (typeof shalomOrderQueue !== 'undefined') {
+        shalomOrderQueue.subscribe(() => {
+          updateOnlineOrdersBadge();
+          const view = document.getElementById('viewOnlineOrders');
+          if (view && view.classList.contains('active-view')) {
+            renderOnlineOrdersView();
+          }
+        });
+      }
 
       initCloudSyncStatus();
       setupKeyboardShortcuts();
@@ -4275,7 +4284,13 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
       const filterEl = document.getElementById('posOnlineOrdersFilter');
       const filterVal = filterEl ? filterEl.value : 'PENDING';
       const allOrders = getOnlineOrdersList();
-      const filtered = filterVal === 'ALL' ? allOrders : allOrders.filter(o => (o.status || 'PENDING') === filterVal);
+      const filtered = filterVal === 'ALL'
+        ? allOrders
+        : allOrders.filter(o => {
+            const st = String(o.status || 'PENDING').toUpperCase();
+            if (filterVal === 'PENDING') return st === 'PENDING' || st === 'AWAITING_STORE_CONFIRMATION';
+            return st === filterVal;
+          });
 
       if (filtered.length === 0) {
         container.innerHTML = `
