@@ -1708,10 +1708,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const rzpBtn = document.getElementById('payRazorpayBtn');
     if (rzpBtn) {
-      const rzpBase = (window.STORE_CONFIG && window.STORE_CONFIG.razorpayUrl) || 'https://razorpay.me/@shalomconnect';
+      const rzpBase = (window.STORE_CONFIG && window.STORE_CONFIG.razorpayUrl) || 'https://razorpay.me/@shalomconnect2027';
       rzpBtn.href = rzpBase;
       rzpBtn.onclick = () => {
-        if (order && order.payment) order.payment.method = 'Razorpay (razorpay.me/@shalomconnect)';
+        if (order && order.payment) order.payment.method = 'Razorpay (razorpay.me/@shalomconnect2027)';
         showToast(`Opening Razorpay for ₹${grandTotal}. Enter Payment ID below after paying.`, 'info');
       };
     }
