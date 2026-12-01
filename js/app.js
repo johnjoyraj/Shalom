@@ -174,8 +174,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderShopByCategoryStrip() {
     const strip = document.getElementById('shopByCategoryStrip');
     if (!strip || typeof SHALOM_CATEGORIES === 'undefined') return;
-    strip.innerHTML = SHALOM_CATEGORIES.map(cat => `
-      <button type="button" class="shop-cat-card" data-cat-id="${cat.id}">
+    const allCard = `
+      <button type="button" class="shop-cat-card ${state.currentCategory === 'all' ? 'active' : ''}" data-cat-id="all" style="border-color: ${state.currentCategory === 'all' ? '#d4af37' : '#e5e7eb'};">
+        <div class="shop-cat-img-wrap" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0c3c2e,#062b1e);color:#f4df91;font-size:1.8rem;">🌴</div>
+        <div class="shop-cat-name">All Items</div>
+      </button>`;
+    strip.innerHTML = allCard + SHALOM_CATEGORIES.map(cat => `
+      <button type="button" class="shop-cat-card ${state.currentCategory === cat.id ? 'active' : ''}" data-cat-id="${cat.id}" style="border-color: ${state.currentCategory === cat.id ? '#d4af37' : '#e5e7eb'};">
         <div class="shop-cat-img-wrap">
           <img src="${cat.image}" alt="${cat.name}" loading="lazy" />
         </div>
@@ -185,7 +190,12 @@ document.addEventListener('DOMContentLoaded', () => {
     strip.querySelectorAll('.shop-cat-card').forEach(btn => {
       btn.addEventListener('click', () => {
         const catId = btn.getAttribute('data-cat-id');
-        selectCategoryAndSubCategory(catId, 'all');
+        selectCategory(catId, 'all');
+        strip.querySelectorAll('.shop-cat-card').forEach(c => {
+          const isSel = c.getAttribute('data-cat-id') === catId;
+          c.classList.toggle('active', isSel);
+          c.style.borderColor = isSel ? '#d4af37' : '#e5e7eb';
+        });
         document.getElementById('productsCatalogSection')?.scrollIntoView({ behavior: 'smooth' });
       });
     });
