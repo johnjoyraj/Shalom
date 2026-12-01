@@ -168,7 +168,7 @@
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <input type="file" id="purXlsFileInput" accept=".xls,.xlsx,.csv" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromXLS(event)">
               <input type="file" id="purPdfFileInput" accept=".pdf" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromPDF(event)">
-              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="document.getElementById('purXlsFileInput').click()">📥 Import XLS</button>
+              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="const inp=document.getElementById('purXlsFileInput'); if(inp){inp.value=''; inp.click();}">📥 Import XLS</button>
               <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border-color:#38bdf8;" onclick="document.getElementById('purPdfFileInput').click()">📄 Upload PDF Bill</button>
               <button type="button" class="hero-btn" style="padding:6px 10px; font-size:0.78rem;" onclick="ShalomAdminERP.downloadPurchaseXLSTemplate()">⬇️ XLS Template</button>
             </div>
@@ -414,33 +414,71 @@
     const reader = new FileReader();
     reader.onload = function (e) {
       try {
-        let rows = [];
+        let matrix = [];
         if (typeof XLSX !== "undefined") {
           const wb = XLSX.read(e.target.result, { type: "array" });
           const ws = wb.Sheets[wb.SheetNames[0]];
-          rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+          matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
         } else {
           // Fallback CSV parser if offline
           const text = new TextDecoder().decode(e.target.result);
-          const lines = text.split(/\r?\n/).filter(l => l.trim());
-          if (lines.length < 2) return alert("Empty file.");
-          const headers = lines[0].split(",").map(h => h.replace(/^"|"$/g, "").trim());
-          rows = lines.slice(1).map(l => {
-            const cols = l.split(",").map(c => c.replace(/^"|"$/g, "").trim());
-            const obj = {};
-            headers.forEach((h, i) => { obj[h] = cols[i] || ""; });
-            return obj;
-          });
+          matrix = text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(",").map(c => c.replace(/^"|"$/g, "").trim()));
         }
 
-        if (!rows.length) return alert("No rows found in the uploaded XLS/CSV file.");
+        // Filter completely empty rows
+        matrix = matrix.filter(r => Array.isArray(r) && r.some(c => String(c).trim() !== ""));
+        if (matrix.length < 2) return alert("No data rows found in the uploaded XLS/CSV file.");
+
+        // Auto-detect the real header row in the first 20 rows
+        let headerRowIdx = 0;
+        for (let i = 0; i < Math.min(20, matrix.length); i++) {
+          const joined = matrix[i].map(c => String(c).toLowerCase()).join(" | ");
+          const hasItemCol = /(item|product|particular|description|material|goods|name)/.test(joined);
+          const hasNumCol = /(qty|quantity|rate|cost|price|amount|total)/.test(joined);
+          if (hasItemCol && hasNumCol) {
+            headerRowIdx = i;
+            break;
+          }
+        }
+
+        const headers = matrix[headerRowIdx].map(h => String(h || "").trim());
+        let detectedSupplier = "", detectedBill = "", detectedDate = "";
+
+        // Scan metadata rows above header for Supplier / Bill No / Date
+        for (let i = 0; i < headerRowIdx; i++) {
+          const rowText = matrix[i].map(c => String(c).trim()).filter(Boolean).join(" ");
+          if (!detectedSupplier) {
+            const m = rowText.match(/(?:Supplier|Vendor|Party|From|M\/s\.?)\s*[:\-]?\s*([A-Za-z0-9\s&.,]{3,45})/i);
+            if (m) detectedSupplier = m[1].trim();
+          }
+          if (!detectedBill) {
+            const m = rowText.match(/(?:Bill|Invoice|Inv|PO)\s*(?:No\.?|Number|#)?\s*[:\-]?\s*([A-Z0-9\-\/]{2,24})/i);
+            if (m) detectedBill = m[1].trim();
+          }
+          if (!detectedDate) {
+            const m = rowText.match(/(\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/);
+            if (m) detectedDate = m[1];
+          }
+        }
+
+        const rows = matrix.slice(headerRowIdx + 1).map(cols => {
+          const obj = {};
+          headers.forEach((h, i) => {
+            if (h) obj[h] = cols[i] !== undefined ? cols[i] : "";
+          });
+          return obj;
+        });
 
         const products = getProducts();
         const byCode = new Map();
         const byName = new Map();
+        const normText = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         products.forEach(p => {
           if (p.code) byCode.set(String(p.code).trim().toLowerCase(), p);
-          if (p.name) byName.set(String(p.name).trim().toUpperCase(), p);
+          if (p.name) {
+            byName.set(String(p.name).trim().toUpperCase(), p);
+            byName.set(normText(p.name), p);
+          }
         });
 
         const getField = (row, candidates) => {
@@ -451,22 +489,48 @@
           return "";
         };
 
-        let matched = 0, unmatched = 0;
-        let detectedSupplier = "", detectedBill = "", detectedDate = "";
+        const normalizeDate = (val) => {
+          if (typeof val === "number" && val > 20000 && val < 80000) {
+            // Excel serial date
+            const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+            if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+          }
+          const s = String(val || "").trim();
+          if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+          const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+          if (m) {
+            const yr = m[3].length === 2 ? "20" + m[3] : m[3];
+            return `${yr}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+          }
+          return "";
+        };
 
-        rows.forEach(r => {
+        let matched = 0, customAdded = 0;
+        rows.forEach((r, idx) => {
           const code = String(getField(r, ["itemcode", "barcode", "code", "sku"])).trim();
-          const name = String(getField(r, ["itemname", "productname", "description", "name", "item"])).trim();
-          const qty = Math.max(1, Number(getField(r, ["qty", "quantity"])) || 1);
-          const costRaw = getField(r, ["unitcost", "purchaseprice", "cost", "rate", "price"]);
+          const name = String(getField(r, ["itemname", "productname", "particular", "description", "material", "name", "item"])).trim();
+          if (!name && !code) return;
+          if (/^(total|sub\s*total|grand\s*total|cgst|sgst|igst|tax|discount)/i.test(name)) return;
+
+          const qtyRaw = getField(r, ["qty", "quantity", "pcs", "nos", "units"]);
+          const qty = Math.max(1, Number(String(qtyRaw).replace(/[^\d.]/g, "")) || 1);
+          const costRaw = getField(r, ["unitcost", "purchaseprice", "unitprice", "cost", "rate", "price"]);
+          const amtRaw = getField(r, ["total", "amount", "value"]);
+          let unitCost = Number(String(costRaw).replace(/[^\d.]/g, ""));
+          if ((!unitCost || isNaN(unitCost)) && amtRaw !== "") {
+            const totAmt = Number(String(amtRaw).replace(/[^\d.]/g, "")) || 0;
+            if (totAmt > 0) unitCost = Math.round((totAmt / qty) * 100) / 100;
+          }
           const gstRaw = getField(r, ["gstrate", "gst", "tax"]);
-          const hsnRaw = String(getField(r, ["hsn"])).trim();
+          const hsnRaw = String(getField(r, ["hsn", "sac"])).trim();
 
           if (!detectedSupplier) detectedSupplier = String(getField(r, ["supplier", "vendor", "party"])).trim();
           if (!detectedBill) detectedBill = String(getField(r, ["billno", "invoiceno", "pono", "invoice"])).trim();
-          if (!detectedDate) detectedDate = String(getField(r, ["date"])).trim().slice(0, 10);
+          if (!detectedDate) detectedDate = normalizeDate(getField(r, ["date"]));
 
-          const prod = (code && byCode.get(code.toLowerCase())) || (name && byName.get(name.toUpperCase()));
+          const prod = (code && byCode.get(code.toLowerCase()))
+            || (name && (byName.get(name.toUpperCase()) || byName.get(normText(name))));
+
           if (prod) {
             const meta = ShalomERPCore.getProductCostMeta(prod);
             state.purchaseCart.push({
@@ -474,14 +538,24 @@
               code: prod.code || "",
               name: prod.name,
               qty,
-              unitCost: costRaw !== "" ? (Number(costRaw) || 0) : (meta.purchasePrice || 0),
-              gstRate: gstRaw !== "" ? (Number(gstRaw) || 0) : (meta.gstRate || 0),
+              unitCost: !isNaN(unitCost) && unitCost > 0 ? unitCost : (meta.purchasePrice || 0),
+              gstRate: gstRaw !== "" ? (Number(String(gstRaw).replace(/[^\d.]/g, "")) || 0) : (meta.gstRate || 0),
               hsnCode: hsnRaw || meta.hsnCode || "",
               taxInclusive: meta.purchaseTaxInclusive === "Inclusive"
             });
             matched++;
-          } else if (name || code) {
-            unmatched++;
+          } else {
+            state.purchaseCart.push({
+              productId: `XLS-${Date.now()}-${idx}`,
+              code: code || "",
+              name: name || code,
+              qty,
+              unitCost: !isNaN(unitCost) && unitCost > 0 ? unitCost : 0,
+              gstRate: gstRaw !== "" ? (Number(String(gstRaw).replace(/[^\d.]/g, "")) || 0) : 0,
+              hsnCode: hsnRaw || "",
+              taxInclusive: false
+            });
+            customAdded++;
           }
         });
 
@@ -494,12 +568,13 @@
           const billEl = document.getElementById("purBillNo");
           if (billEl) billEl.value = detectedBill;
         }
-        if (detectedDate && /^\d{4}-\d{2}-\d{2}$/.test(detectedDate)) {
+        if (detectedDate) {
+          const normD = normalizeDate(detectedDate);
           const dateEl = document.getElementById("purDate");
-          if (dateEl) dateEl.value = detectedDate;
+          if (dateEl && normD) dateEl.value = normD;
         }
 
-        alert(`📥 XLS Import Complete:\n• ${matched} item(s) matched & added to Purchase Invoice\n• ${unmatched} row(s) could not be matched to catalog.`);
+        alert(`📥 XLS Import Complete:\n• ${matched} catalog item(s) matched\n• ${customAdded} new/unlisted item(s) added\n• Total ${matched + customAdded} item(s) loaded into Purchase Invoice.`);
       } catch (err) {
         alert("Failed to parse XLS/CSV file: " + err.message);
       }

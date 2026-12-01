@@ -2325,9 +2325,22 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
 
   async function syncStockFromCloud() {
     try {
-      const resp = await fetch('https://adonaibroadcast-11095.firebaseio.com/stock.json', { cache: 'no-store' });
-      if (!resp.ok) return;
-      const cloudStock = await resp.json();
+      const [stockResp, delResp] = await Promise.all([
+        fetch('https://adonaibroadcast-11095.firebaseio.com/stock.json', { cache: 'no-store' }),
+        fetch('https://adonaibroadcast-11095.firebaseio.com/deleted_products.json', { cache: 'no-store' }).catch(() => null)
+      ]);
+      if (delResp && delResp.ok) {
+        const delData = await delResp.json();
+        if (delData && typeof delData === 'object') {
+          const delIds = new Set(Object.keys(delData).filter(k => delData[k]));
+          localStorage.setItem('shalom_deleted_products_v1', JSON.stringify(Array.from(delIds)));
+          for (let i = SHALOM_PRODUCTS.length - 1; i >= 0; i--) {
+            if (delIds.has(SHALOM_PRODUCTS[i].id)) SHALOM_PRODUCTS.splice(i, 1);
+          }
+        }
+      }
+      if (!stockResp.ok) return;
+      const cloudStock = await stockResp.json();
       if (!cloudStock || typeof cloudStock !== 'object') return;
 
       const overrides = {};

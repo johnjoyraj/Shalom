@@ -1559,6 +1559,9 @@
             <button type="button" class="btn btn-warning btn-sm" id="erpBarcodeSelectedBtn" style="background: linear-gradient(135deg, #d4af37, #b89223); color: #03140e; font-weight: 800; border: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(212, 175, 55, 0.35);" title="Generate Code 128 Barcodes via TEC-IT for selected items">
               <span>🏷️ Barcode (Code 128) for Selected (<span id="erpSelectedCountBadge">0</span>)</span>
             </button>
+            <button type="button" class="btn btn-outline btn-sm" id="erpDeleteSelectedBtn" style="border-color: #ef4444; color: #dc2626; font-weight: 700;" title="Delete all selected items">
+              🗑️ Delete Selected
+            </button>
             <button type="button" class="btn btn-primary btn-sm" id="erpSaveStockBtn">💾 Save Live Stock</button>
             <button type="button" class="btn btn-outline btn-sm" id="erpResetStockBtn">🔄 Reset to Defaults</button>
             <button type="button" class="btn btn-emerald btn-sm" id="erpExportSyncBtn">📥 Export for Excel Sync</button>
@@ -1582,7 +1585,7 @@
                 <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 95px;">Price</th>
                 <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 170px;">Live Stock Quantity</th>
                 <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 110px;">Status</th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 100px; text-align: center;">Barcode</th>
+                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 145px; text-align: center;">Barcode / Delete</th>
               </tr>
             </thead>
             <tbody id="erpTableBody">

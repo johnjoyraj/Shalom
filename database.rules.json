@@ -103,6 +103,11 @@
       ".write": true
     },
 
+    "deleted_products": {
+      ".read": true,
+      ".write": true
+    },
+
     "cash_transfers": {
       ".read": true,
       ".indexOn": ["date", "type"],

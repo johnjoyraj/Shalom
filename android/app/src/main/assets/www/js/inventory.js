@@ -1590,9 +1590,12 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>${statusLabel}</span>
             </span>
           </td>
-          <td style="text-align: center;">
+          <td style="text-align: center; white-space: nowrap;">
             <button type="button" class="btn btn-outline btn-sm btn-item-barcode" data-id="${p.id}" style="padding: 4px 8px; font-size: 0.74rem; font-weight: 700; border-color: #d4af37; color: #785a00;" title="Generate Code 128 Barcode via TEC-IT">
-              🏷️ Barcode
+              🏷️
+            </button>
+            <button type="button" class="btn btn-outline btn-sm btn-item-delete" data-id="${p.id}" style="padding: 4px 8px; font-size: 0.74rem; font-weight: 700; border-color: #ef4444; color: #dc2626; margin-left: 4px;" title="Delete Item">
+              🗑️ Delete
             </button>
           </td>
         </tr>
@@ -1701,6 +1704,13 @@ document.addEventListener('DOMContentLoaded', () => {
           renderStockTable();
           showToast(`${p.name} stock updated to ${val}`, 'success');
         }
+      });
+    });
+
+    el.erpTableBody.querySelectorAll('.btn-item-delete').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        if (id) deleteProductsByIds([id]);
       });
     });
   }
@@ -2422,6 +2432,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     el.erpExportSyncBtn?.addEventListener('click', exportOrdersForExcelSync);
+    document.getElementById('erpDeleteSelectedBtn')?.addEventListener('click', () => {
+      if (stockState.selectedIds.size === 0) {
+        showToast('Select at least one item checkbox to delete.', 'info');
+        return;
+      }
+      deleteProductsByIds(Array.from(stockState.selectedIds));
+    });
 
     // Master Select-All checkbox on current page
     el.stockSelectAllPage?.addEventListener('change', () => {
@@ -2816,8 +2833,80 @@ document.addEventListener('DOMContentLoaded', () => {
   // INIT
   // =========================================================================
 
+  const DELETED_PRODUCTS_KEY = 'shalom_deleted_products_v1';
+
+  function getDeletedProductIds() {
+    try {
+      const raw = localStorage.getItem(DELETED_PRODUCTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : Object.keys(parsed || {}));
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function applyDeletedProductsFilter() {
+    const delSet = getDeletedProductIds();
+    if (delSet.size === 0) return;
+    for (let i = SHALOM_PRODUCTS.length - 1; i >= 0; i--) {
+      if (delSet.has(SHALOM_PRODUCTS[i].id)) {
+        SHALOM_PRODUCTS.splice(i, 1);
+      }
+    }
+  }
+
+  async function syncDeletedProductsFromCloud() {
+    try {
+      const resp = await fetch('https://adonaibroadcast-11095.firebaseio.com/deleted_products.json', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data || typeof data !== 'object') return;
+      const delSet = getDeletedProductIds();
+      Object.keys(data).forEach(k => { if (data[k]) delSet.add(k); });
+      localStorage.setItem(DELETED_PRODUCTS_KEY, JSON.stringify(Array.from(delSet)));
+      applyDeletedProductsFilter();
+      populatePosItemSelect();
+      renderStockTable();
+      updateKpis();
+    } catch (e) {}
+  }
+
+  async function deleteProductsByIds(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    const names = ids.map(id => SHALOM_PRODUCTS.find(p => p.id === id)?.name || id).slice(0, 3).join(', ');
+    if (!confirm(`Delete ${ids.length} item(s) (${names}${ids.length > 3 ? '...' : ''}) from inventory & storefront?`)) {
+      return;
+    }
+
+    const delSet = getDeletedProductIds();
+    const patchPayload = {};
+    ids.forEach(id => {
+      delSet.add(id);
+      stockState.selectedIds.delete(id);
+      patchPayload[id] = { id, deletedAt: new Date().toISOString() };
+    });
+
+    localStorage.setItem(DELETED_PRODUCTS_KEY, JSON.stringify(Array.from(delSet)));
+    applyDeletedProductsFilter();
+    populatePosItemSelect();
+    renderStockTable();
+    updateKpis();
+
+    try {
+      await fetch('https://adonaibroadcast-11095.firebaseio.com/deleted_products.json', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patchPayload)
+      });
+    } catch (e) {}
+
+    showToast(`Deleted ${ids.length} item(s) from inventory.`, 'success');
+  }
+
   function init() {
+    applyDeletedProductsFilter();
     loadStockOverrides();
+    syncDeletedProductsFromCloud();
     updateKpis();
     populateCategoryDropdown();
     populatePosItemSelect();
