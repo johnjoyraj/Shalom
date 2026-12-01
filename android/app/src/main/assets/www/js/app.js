@@ -1042,7 +1042,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     renderCustomerAuthUI();
     checkAndEnforceCustomerAccessGate();
-    showToast('You have signed out. Please sign in to access the store.', 'info');
+    showToast('You have signed out.', 'info');
   }
 
   function populateBillingFields(session) {
@@ -1059,19 +1059,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function checkAndEnforceCustomerAccessGate() {
     const overlay = document.getElementById('customerAccessGateOverlay');
     if (!overlay) return;
-
+    // Never block storefront browsing; sign-in/sign-up is prompted at checkout
+    overlay.classList.add('authenticated');
+    document.body.style.overflow = '';
     const session = getCustomerSession();
-    if (session && session.name && session.phone) {
-      // User is authenticated - hide gate and enable scrolling
-      overlay.classList.add('authenticated');
-      document.body.style.overflow = '';
+    if (session) {
       populateBillingFields(session);
-    } else {
-      // User is not signed in - show gate and lock background
-      overlay.classList.remove('authenticated');
-      document.body.style.overflow = 'hidden';
-      const nameInput = document.getElementById('gateCustName');
-      if (nameInput) setTimeout(() => nameInput.focus(), 150);
     }
   }
 
