@@ -50,6 +50,24 @@ public class MainActivity extends AppCompatActivity {
     private PermissionRequest pendingPermissionRequest;
     private long lastBackPressTime = 0;
 
+    private BluetoothPrinterHelper bluetoothPrinterHelper;
+    private Runnable pendingBluetoothAction;
+
+    // Bluetooth Permission Launcher (Android 12+ / API 31+)
+    private final ActivityResultLauncher<String> bluetoothPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                if (isGranted) {
+                    if (pendingBluetoothAction != null) {
+                        Runnable action = pendingBluetoothAction;
+                        pendingBluetoothAction = null;
+                        action.run();
+                    }
+                } else {
+                    pendingBluetoothAction = null;
+                    Toast.makeText(this, "Bluetooth permission is required to print receipts", Toast.LENGTH_LONG).show();
+                }
+            });
+
     // Camera Permission Launcher for Barcode / QR Scanning
     private final ActivityResultLauncher<String> cameraPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
@@ -89,6 +107,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        bluetoothPrinterHelper = new BluetoothPrinterHelper(this);
 
         initViews();
         setupWebView();
@@ -203,6 +223,113 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (Exception ignored) {}
         }
+
+        // =====================================================================
+        // BLUETOOTH THERMAL PRINTER BRIDGE (58mm / 80mm ESC/POS)
+        // =====================================================================
+        @android.webkit.JavascriptInterface
+        public boolean isBluetoothSupported() {
+            return bluetoothPrinterHelper != null && bluetoothPrinterHelper.isBluetoothSupported();
+        }
+
+        @android.webkit.JavascriptInterface
+        public String getPairedBluetoothPrinters() {
+            if (bluetoothPrinterHelper == null) return "[]";
+            return bluetoothPrinterHelper.getPairedPrintersJson();
+        }
+
+        @android.webkit.JavascriptInterface
+        public String getSavedBluetoothPrinter() {
+            if (bluetoothPrinterHelper == null) return "{}";
+            return bluetoothPrinterHelper.getSavedPrinterJson();
+        }
+
+        @android.webkit.JavascriptInterface
+        public void saveBluetoothPrinter(String name, String address) {
+            if (bluetoothPrinterHelper != null) {
+                bluetoothPrinterHelper.savePrinter(name, address);
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        public void selectBluetoothPrinter() {
+            runWithBluetoothPermission(() -> bluetoothPrinterHelper.showPrinterPickerDialog(
+                    MainActivity.this,
+                    (name, address) -> {
+                        Toast.makeText(MainActivity.this, "Printer selected: " + name, Toast.LENGTH_SHORT).show();
+                        notifyPrinterSelectedToWeb(name, address);
+                    }
+            ));
+        }
+
+        @android.webkit.JavascriptInterface
+        public void printThermalReceipt(String receiptText) {
+            runWithBluetoothPermission(() -> {
+                String savedAddr = bluetoothPrinterHelper.getSavedPrinterAddress();
+                if (savedAddr == null || savedAddr.isEmpty()) {
+                    bluetoothPrinterHelper.showPrinterPickerDialog(MainActivity.this, (name, address) -> {
+                        notifyPrinterSelectedToWeb(name, address);
+                        executeThermalPrint(receiptText, address);
+                    });
+                } else {
+                    executeThermalPrint(receiptText, savedAddr);
+                }
+            });
+        }
+
+        @android.webkit.JavascriptInterface
+        public void printTestThermalReceipt() {
+            runWithBluetoothPermission(() -> {
+                String savedAddr = bluetoothPrinterHelper.getSavedPrinterAddress();
+                if (savedAddr == null || savedAddr.isEmpty()) {
+                    bluetoothPrinterHelper.showPrinterPickerDialog(MainActivity.this, (name, address) -> {
+                        notifyPrinterSelectedToWeb(name, address);
+                        bluetoothPrinterHelper.printTestPage(address, (ok, msg) -> {
+                            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+                            notifyPrintResultToWeb(ok, msg);
+                        });
+                    });
+                } else {
+                    bluetoothPrinterHelper.printTestPage(savedAddr, (ok, msg) -> {
+                        Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+                        notifyPrintResultToWeb(ok, msg);
+                    });
+                }
+            });
+        }
+    }
+
+    private void runWithBluetoothPermission(Runnable action) {
+        if (bluetoothPrinterHelper == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !bluetoothPrinterHelper.hasBluetoothConnectPermission()) {
+            pendingBluetoothAction = action;
+            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT);
+        } else {
+            runOnUiThread(action);
+        }
+    }
+
+    private void executeThermalPrint(String receiptText, String printerAddress) {
+        Toast.makeText(this, "Printing to Bluetooth thermal printer...", Toast.LENGTH_SHORT).show();
+        bluetoothPrinterHelper.printReceipt(receiptText, printerAddress, (ok, msg) -> {
+            Toast.makeText(MainActivity.this, msg, ok ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+            notifyPrintResultToWeb(ok, msg);
+        });
+    }
+
+    private void notifyPrintResultToWeb(boolean success, String message) {
+        if (webView == null) return;
+        String safeMsg = org.json.JSONObject.quote(message != null ? message : "");
+        String js = "if (typeof window.onShalomPrintResult === 'function') { window.onShalomPrintResult(" + success + ", " + safeMsg + "); }";
+        runOnUiThread(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private void notifyPrinterSelectedToWeb(String name, String address) {
+        if (webView == null) return;
+        String safeName = org.json.JSONObject.quote(name != null ? name : "");
+        String safeAddr = org.json.JSONObject.quote(address != null ? address : "");
+        String js = "if (typeof window.onShalomPrinterSelected === 'function') { window.onShalomPrinterSelected(" + safeName + ", " + safeAddr + "); }";
+        runOnUiThread(() -> webView.evaluateJavascript(js, null));
     }
 
     private void setupSwipeRefresh() {
@@ -426,6 +553,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (bluetoothPrinterHelper != null) {
+            bluetoothPrinterHelper.shutdown();
+        }
         if (webView != null) {
             webView.destroy();
         }

@@ -19,6 +19,7 @@ const DEFAULT_FIREBASE_CONFIG = {
 class ShalomCloudSyncService {
   constructor() {
     this.storageKey = 'shalom_firebase_config';
+    this.pgStorageKey = 'shalom_postgres_config';
     this.statusListeners = [];
     this.ordersListeners = [];
     this.billsListeners = [];
@@ -26,6 +27,8 @@ class ShalomCloudSyncService {
     this.app = null;
     this.isConnected = false;
     this.isConfigured = false;
+    this.pgConnected = false;
+    this.pgConfig = this.loadPostgresConfig();
     this.recaptchaVerifier = null;
     this.confirmationResult = null;
     this.currentPendingAuth = null;
@@ -142,6 +145,9 @@ class ShalomCloudSyncService {
     const cleanId = String(order.orderId).trim();
     const sanitizedOrder = JSON.parse(JSON.stringify(order));
 
+    // Mirror to PostgreSQL Cloud Sync in parallel (non-blocking)
+    this.pushOrderToPostgres(sanitizedOrder).catch(() => {});
+
     // Layer 1: Firebase SDK
     if (this.isReady()) {
       try {
@@ -184,6 +190,9 @@ class ShalomCloudSyncService {
       billNo: billNo,
       confirmedAt: new Date().toISOString()
     };
+
+    // Mirror to PostgreSQL Cloud Sync
+    this.confirmOrderInPostgres(cleanId, billNo, billRecord).catch(() => {});
 
     // Layer 1: Firebase SDK
     if (this.isReady()) {
@@ -229,6 +238,9 @@ class ShalomCloudSyncService {
       rejectReason: reason,
       rejectedAt: new Date().toISOString()
     };
+
+    // Mirror to PostgreSQL Cloud Sync
+    this.rejectOrderInPostgres(cleanId, reason).catch(() => {});
 
     if (this.isReady()) {
       try {
@@ -612,6 +624,92 @@ class ShalomCloudSyncService {
 
   onBills(fn) {
     this.billsListeners.push(fn);
+  }
+
+  // =========================================================================
+  // POSTGRESQL CLOUD SYNC ENGINE (Dual-Sync via server.py or Remote API)
+  // =========================================================================
+
+  loadPostgresConfig() {
+    try {
+      const saved = localStorage.getItem(this.pgStorageKey);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return { apiBaseUrl: '', enabled: true };
+  }
+
+  savePostgresConfig(cfg) {
+    try {
+      const merged = { ...this.loadPostgresConfig(), ...cfg };
+      localStorage.setItem(this.pgStorageKey, JSON.stringify(merged));
+      this.pgConfig = merged;
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  }
+
+  getPostgresBaseUrl() {
+    if (this.pgConfig && this.pgConfig.apiBaseUrl) {
+      return this.pgConfig.apiBaseUrl.replace(/\/+$/, '');
+    }
+    if (typeof window !== 'undefined' && window.location && window.location.protocol.startsWith('http')) {
+      return window.location.origin;
+    }
+    return '';
+  }
+
+  async _pgRequest(path, method = 'GET', body = null) {
+    if (this.pgConfig && this.pgConfig.enabled === false) return null;
+    const base = this.getPostgresBaseUrl();
+    if (!base) return null;
+    try {
+      const opts = {
+        method,
+        headers: { 'Content-Type': 'application/json' }
+      };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const resp = await fetch(`${base}${path}`, opts);
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async getPostgresStatus() {
+    const res = await this._pgRequest('/api/postgres/status', 'GET');
+    this.pgConnected = Boolean(res && res.connected);
+    return res || { connected: false, configured: false };
+  }
+
+  async configurePostgresDatabase(databaseUrl, apiBaseUrl = '') {
+    if (apiBaseUrl) this.savePostgresConfig({ apiBaseUrl, enabled: true });
+    return await this._pgRequest('/api/postgres/config', 'POST', { database_url: databaseUrl });
+  }
+
+  async pushOrderToPostgres(order) {
+    return await this._pgRequest('/api/postgres/orders', 'POST', order);
+  }
+
+  async confirmOrderInPostgres(orderId, billNo, billRecord = null) {
+    return await this._pgRequest('/api/postgres/orders/confirm', 'POST', { orderId, billNo, billRecord });
+  }
+
+  async rejectOrderInPostgres(orderId, reason = '') {
+    return await this._pgRequest('/api/postgres/orders/reject', 'POST', { orderId, reason });
+  }
+
+  async pushBillToPostgres(bill) {
+    return await this._pgRequest('/api/postgres/bills', 'POST', bill);
+  }
+
+  async syncInventoryToPostgres(items) {
+    return await this._pgRequest('/api/postgres/inventory', 'POST', { items });
+  }
+
+  async syncAllToPostgres(payload) {
+    return await this._pgRequest('/api/postgres/sync_all', 'POST', payload);
   }
 }
 

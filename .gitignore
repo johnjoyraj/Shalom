@@ -7,3 +7,5 @@ android/build/
 android/app/build/
 *.apk
 *.aab
+postgres_config.json
+.env

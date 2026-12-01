@@ -2207,8 +2207,11 @@
           <button class="btn-action btn-gold" style="flex: 1; justify-content: center; font-size: 0.82rem; padding: 10px 4px;" onclick="triggerThermalPrint()" title="Standard browser thermal print">
             🖨️ Browser (58mm)
           </button>
-          <button class="btn-action" style="flex: 1; justify-content: center; background: #2563eb; color: #fff; font-size: 0.82rem; padding: 10px 4px;" onclick="printToRawBT()" title="Send directly to RawBT ESC/POS Bluetooth thermal printer">
-            📲 RawBT (Bluetooth)
+          <button class="btn-action" style="flex: 1; justify-content: center; background: #2563eb; color: #fff; font-size: 0.82rem; padding: 10px 4px;" onclick="printToRawBT()" title="Print via Android Bluetooth Thermal Printer or RawBT">
+            📲 Bluetooth Print
+          </button>
+          <button class="btn-action" id="btnSelectBtPrinter" style="display: none; flex: 1; justify-content: center; background: #475569; color: #fff; font-size: 0.82rem; padding: 10px 4px;" onclick="selectNativeBluetoothPrinter()" title="Choose paired 58mm/80mm Bluetooth thermal printer">
+            ⚙️ BT Printer
           </button>
           <button class="btn-action btn-emerald" style="flex: 1; justify-content: center; background: #25d366; font-size: 0.82rem; padding: 10px 4px;" onclick="triggerWhatsAppFromPreview()" title="Share bill on WhatsApp">
             💬 WhatsApp
@@ -3355,6 +3358,11 @@
         }
       }
 
+      // Method C: PostgreSQL Cloud Sync (Dual-Sync)
+      if (typeof ShalomCloudSync !== 'undefined' && typeof ShalomCloudSync.pushBillToPostgres === 'function') {
+        ShalomCloudSync.pushBillToPostgres(bill).catch(() => {});
+      }
+
       // Refresh Stats & History
       loadPreviousBills();
       updateBillNumberUI();
@@ -3571,7 +3579,13 @@
         return;
       }
 
-      // Send directly to the RawBT app
+      // 3. Native Android Bluetooth Thermal Printer Bridge (inside Shalom Android App)
+      if (window.ShalomAndroidBridge && typeof window.ShalomAndroidBridge.printThermalReceipt === 'function') {
+        window.ShalomAndroidBridge.printThermalReceipt(receiptText);
+        return;
+      }
+
+      // 4. Fallback: Send directly to the RawBT app in mobile browsers
       try {
         window.location.href = "rawbt:data:text/plain;base64," + btoa(unescape(encodeURIComponent(receiptText)));
       } catch (err) {
@@ -3581,6 +3595,30 @@
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         window.location.href = "rawbt:data:text/plain;base64," + btoa(bin);
       }
+    }
+
+    function selectNativeBluetoothPrinter() {
+      if (window.ShalomAndroidBridge && typeof window.ShalomAndroidBridge.selectBluetoothPrinter === 'function') {
+        window.ShalomAndroidBridge.selectBluetoothPrinter();
+      } else {
+        alert("Native Bluetooth printer selection is available inside the Shalom Android App.");
+      }
+    }
+
+    window.onShalomPrintResult = function(success, message) {
+      if (!success && message) {
+        console.warn('[Bluetooth Print]', message);
+      }
+    };
+
+    window.onShalomPrinterSelected = function(name, address) {
+      console.log('[Bluetooth Printer Selected]', name, address);
+    };
+
+    // Reveal native Bluetooth printer selector button when running inside Android WebView
+    if (window.ShalomAndroidBridge && typeof window.ShalomAndroidBridge.selectBluetoothPrinter === 'function') {
+      const btBtn = document.getElementById('btnSelectBtPrinter');
+      if (btBtn) btBtn.style.display = 'inline-flex';
     }
 
     async function saveAndPrintThermalReceipt() {

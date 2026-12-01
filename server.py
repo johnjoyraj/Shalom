@@ -20,6 +20,11 @@ import time
 import threading
 from datetime import datetime, timezone
 
+try:
+    from postgres_sync import pg_sync
+except Exception:
+    pg_sync = None
+
 DEFAULT_PORT = 8085
 DIRECTORY = os.path.dirname(os.path.abspath(__file__))
 
@@ -123,6 +128,19 @@ class ShalomHTTPHandler(http.server.SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(200)
         self.end_headers()
+
+    def _send_json(self, status_code, payload):
+        self.send_response(status_code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.end_headers()
+        self.wfile.write(json.dumps(payload, ensure_ascii=False).encode('utf-8'))
+
+    def _read_json_body(self):
+        length = int(self.headers.get('Content-Length', 0))
+        if length <= 0:
+            return {}
+        body = self.rfile.read(length).decode('utf-8')
+        return json.loads(body) if body.strip() else {}
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -240,6 +258,49 @@ class ShalomHTTPHandler(http.server.SimpleHTTPRequestHandler):
                 "count": len(active_list),
                 "sessions": active_list
             }, indent=2).encode('utf-8'))
+            return
+
+        # =====================================================================
+        # API: PostgreSQL Cloud Sync (GET)
+        # =====================================================================
+        if path == '/api/postgres/status':
+            if not pg_sync:
+                self._send_json(500, {"connected": False, "error": "postgres_sync module unavailable"})
+                return
+            self._send_json(200, pg_sync.get_status())
+            return
+
+        if path == '/api/postgres/orders':
+            if not pg_sync:
+                self._send_json(500, {"error": "postgres_sync module unavailable"})
+                return
+            try:
+                limit = int(query.get('limit', ['200'])[0])
+                self._send_json(200, {"success": True, "orders": pg_sync.get_orders(limit=limit)})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
+            return
+
+        if path == '/api/postgres/bills':
+            if not pg_sync:
+                self._send_json(500, {"error": "postgres_sync module unavailable"})
+                return
+            try:
+                limit = int(query.get('limit', ['200'])[0])
+                self._send_json(200, {"success": True, "bills": pg_sync.get_bills(limit=limit)})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
+            return
+
+        if path == '/api/postgres/inventory':
+            if not pg_sync:
+                self._send_json(500, {"error": "postgres_sync module unavailable"})
+                return
+            try:
+                limit = int(query.get('limit', ['1000'])[0])
+                self._send_json(200, {"success": True, "inventory": pg_sync.get_inventory(limit=limit)})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
             return
 
         super().do_GET()
@@ -446,6 +507,52 @@ class ShalomHTTPHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": str(e)}).encode('utf-8'))
+                return
+
+        # =====================================================================
+        # API: PostgreSQL Cloud Sync (POST)
+        # =====================================================================
+        if path.startswith('/api/postgres/'):
+            if not pg_sync:
+                self._send_json(500, {"success": False, "error": "postgres_sync module unavailable"})
+                return
+            try:
+                data = self._read_json_body()
+                if path == '/api/postgres/config':
+                    res = pg_sync.save_config(data.get("database_url", ""))
+                    self._send_json(200 if res.get("success") else 400, res)
+                    return
+                if path == '/api/postgres/orders':
+                    res = pg_sync.upsert_order(data)
+                    self._send_json(200 if res.get("success") else 400, res)
+                    return
+                if path == '/api/postgres/orders/confirm':
+                    res = pg_sync.confirm_order(
+                        data.get("orderId", ""),
+                        data.get("billNo", ""),
+                        data.get("billRecord")
+                    )
+                    self._send_json(200 if res.get("success") else 400, res)
+                    return
+                if path == '/api/postgres/orders/reject':
+                    res = pg_sync.reject_order(data.get("orderId", ""), data.get("reason", ""))
+                    self._send_json(200 if res.get("success") else 400, res)
+                    return
+                if path == '/api/postgres/bills':
+                    res = pg_sync.upsert_bill(data)
+                    self._send_json(200 if res.get("success") else 400, res)
+                    return
+                if path == '/api/postgres/inventory':
+                    items = data.get("items") if isinstance(data, dict) else data
+                    res = pg_sync.upsert_inventory_batch(items or [])
+                    self._send_json(200, res)
+                    return
+                if path == '/api/postgres/sync_all':
+                    res = pg_sync.sync_all(data)
+                    self._send_json(200, res)
+                    return
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
                 return
 
         super().do_POST()
