@@ -1,6 +1,6 @@
-// Shalom Kerala Stores - PWA Service Worker (v2)
+// Shalom Kerala Stores - PWA Service Worker (v4)
 // Full offline precaching for Storefront, POS Billing, Inventory ERP & Dashboard
-const CACHE_NAME = 'shalom-store-v3';
+const CACHE_NAME = 'shalom-store-v4';
 const PRECACHE_URLS = [
   './',
   'index.html',
@@ -56,6 +56,21 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = event.request.url;
   if (url.includes('firebaseio.com') || url.includes('google-analytics') || url.includes('/api/')) return;
+
+  // Network-first for HTML pages so live updates appear immediately
+  const isHtml = event.request.mode === 'navigate' || url.endsWith('.html') || url.endsWith('/');
+  if (isHtml) {
+    event.respondWith(
+      fetch(event.request).then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return networkResponse;
+      }).catch(() => caches.match(event.request).then((c) => c || caches.match('index.html')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
