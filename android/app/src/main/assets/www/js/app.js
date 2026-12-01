@@ -1768,14 +1768,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // Render Dynamic QR Code
     shalomUpi.renderQrCode(elements.upiQrContainer, upiUri, grandTotal);
 
-    // Setup UPI Apps deep links
+    // Setup UPI Apps buttons: route through verified Razorpay Checkout (prevents PhonePe/NPCI browser intent declines), fallback to upi://
     const upiApps = ['appGpay', 'appPhonepe', 'appPaytm', 'appBhim'];
     upiApps.forEach(appId => {
       const btn = document.getElementById(appId);
       if (btn) {
         btn.onclick = () => {
-          window.location.href = upiUri;
-          showToast(`Opening UPI Application to pay ₹${grandTotal}...`, 'info');
+          if (typeof window.Razorpay !== 'undefined' && rzpBtn) {
+            rzpBtn.click();
+          } else {
+            window.location.href = upiUri;
+            showToast(`Opening UPI Application to pay ₹${grandTotal}...`, 'info');
+          }
         };
       }
     });
