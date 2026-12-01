@@ -444,21 +444,24 @@
         const headers = matrix[headerRowIdx].map(h => String(h || "").trim());
         let detectedSupplier = "", detectedBill = "", detectedDate = "";
 
-        // Scan metadata rows above header for Supplier / Bill No / Date
+        // Scan metadata rows above header for Supplier / Bill No / Date (cell by cell)
         for (let i = 0; i < headerRowIdx; i++) {
-          const rowText = matrix[i].map(c => String(c).trim()).filter(Boolean).join(" ");
-          if (!detectedSupplier) {
-            const m = rowText.match(/(?:Supplier|Vendor|Party|From|M\/s\.?)\s*[:\-]?\s*([A-Za-z0-9\s&.,]{3,45})/i);
-            if (m) detectedSupplier = m[1].trim();
-          }
-          if (!detectedBill) {
-            const m = rowText.match(/(?:Bill|Invoice|Inv|PO)\s*(?:No\.?|Number|#)?\s*[:\-]?\s*([A-Z0-9\-\/]{2,24})/i);
-            if (m) detectedBill = m[1].trim();
-          }
-          if (!detectedDate) {
-            const m = rowText.match(/(\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/);
-            if (m) detectedDate = m[1];
-          }
+          matrix[i].forEach(rawCell => {
+            const cell = String(rawCell || "").trim();
+            if (!cell) return;
+            if (!detectedSupplier) {
+              const m = cell.match(/(?:Supplier|Vendor|Party|From|M\/s\.?)\s*[:\-]\s*(.+)/i);
+              if (m) detectedSupplier = m[1].trim();
+            }
+            if (!detectedBill) {
+              const m = cell.match(/(?:Bill|Invoice|Inv|PO)\s*(?:No\.?|Number|#)?\s*[:\-]\s*([A-Z0-9\-\/]{2,24})/i);
+              if (m && /\d/.test(m[1])) detectedBill = m[1].trim();
+            }
+            if (!detectedDate) {
+              const m = cell.match(/(\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/);
+              if (m) detectedDate = m[1];
+            }
+          });
         }
 
         const rows = matrix.slice(headerRowIdx + 1).map(cols => {
@@ -508,7 +511,7 @@
         let matched = 0, customAdded = 0;
         rows.forEach((r, idx) => {
           const code = String(getField(r, ["itemcode", "barcode", "code", "sku"])).trim();
-          const name = String(getField(r, ["itemname", "productname", "particular", "description", "material", "name", "item"])).trim();
+          const name = String(getField(r, ["itemname", "productname", "particular", "description", "material", "name"])).trim();
           if (!name && !code) return;
           if (/^(total|sub\s*total|grand\s*total|cgst|sgst|igst|tax|discount)/i.test(name)) return;
 
