@@ -1092,8 +1092,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const session = getCustomerSession();
       if (session && session.name && session.phone) {
         container.innerHTML = `
-          <div class="customer-logged-pill" title="Signed in as ${escapeHtml(session.name)}">
-            <span>👤 <strong>${escapeHtml(session.name)}</strong> (${escapeHtml(session.phone)})</span>
+          <div class="customer-logged-pill" style="background: #062b1e; color: #ffffff; border: 1px solid rgba(212,175,55,0.55); padding: 5px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem;" title="Signed in as ${escapeHtml(session.name)}">
+            <span style="color: #ffffff;">👤 <strong style="color: #f4df91;">${escapeHtml(session.name)}</strong> (${escapeHtml(session.phone)})</span>
             <button type="button" class="customer-edit-btn" id="editProfileBtn" title="Edit your delivery address or contact info">✏️ Edit</button>
             <button type="button" class="customer-logout-btn" id="logoutCustBtn" title="Sign out from this device">Logout</button>
           </div>
@@ -1750,7 +1750,11 @@ document.addEventListener('DOMContentLoaded', () => {
     shalomUpi.startPaymentTimer(elements.upiTimerDisplay, () => {
       showToast('UPI session expired. Please generate a new order.', 'error');
       switchView('billing');
-      handleDeliveryGeoPrompt(shalomCart.selectedDelivery, false);
+      const curDel = shalomCart.selectedDelivery || 'upto5km';
+      document.querySelectorAll('input[name="checkoutDelivery"]').forEach(r => {
+        r.checked = (r.value === curDel);
+      });
+      handleDeliveryGeoPrompt(curDel, false);
     });
   }
 
@@ -1981,7 +1985,11 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
       }
       closeCartDrawer();
       switchView('billing');
-      handleDeliveryGeoPrompt(shalomCart.selectedDelivery, false);
+      const curDel = shalomCart.selectedDelivery || 'upto5km';
+      document.querySelectorAll('input[name="checkoutDelivery"]').forEach(r => {
+        r.checked = (r.value === curDel);
+      });
+      handleDeliveryGeoPrompt(curDel, false);
       const session = getCustomerSession();
       if (session) {
         if (document.getElementById('billingName')) document.getElementById('billingName').value = session.name || '';
