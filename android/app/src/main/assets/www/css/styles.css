@@ -3334,6 +3334,13 @@ button, input, select, textarea {
   }
 }
 
+@media (min-width: 769px) {
+  .header-search {
+    flex: 1 1 320px;
+    min-width: 240px;
+  }
+}
+
 @media (max-width: 768px) {
   .header-search {
     display: none; /* Move to mobile expandable if needed */
@@ -4222,6 +4229,13 @@ header.site-header {
 .product-card .add-to-cart-btn:hover {
   background: linear-gradient(135deg, #d4af37, #b89223) !important;
   color: #03140e !important;
+}
+
+@media (min-width: 769px) {
+  .header-search {
+    flex: 1 1 320px;
+    min-width: 240px;
+  }
 }
 
 @media (max-width: 768px) {
