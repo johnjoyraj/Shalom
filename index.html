@@ -328,7 +328,7 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-large btn-block" id="payUpiBtn">
-              Proceed to Payment (Razorpay / UPI) →
+              Proceed to UPI Payment (7379325499@ybl) →
             </button>
           </form>
         </section>
@@ -421,8 +421,8 @@
           <!-- Column 2: Razorpay, UPI Apps & Verification -->
           <div class="upi-actions-column">
 
-            <!-- Razorpay.me Gateway Card -->
-            <div style="background: linear-gradient(135deg, #072654, #0c3b7a); border: 1.5px solid #3b82f6; border-radius: 12px; padding: 14px; margin-bottom: 14px; color: #ffffff;">
+            <!-- Razorpay.me Gateway Card (hidden until razorpay.me/@shalomconnect is activated) -->
+            <div id="razorpayGatewayCard" style="display: none; background: linear-gradient(135deg, #072654, #0c3b7a); border: 1.5px solid #3b82f6; border-radius: 12px; padding: 14px; margin-bottom: 14px; color: #ffffff;">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
                 <div>
                   <div style="font-weight: 800; font-size: 0.95rem; color: #ffffff;">💳 Pay Online via Razorpay</div>
@@ -437,7 +437,7 @@
               </div>
             </div>
 
-            <div class="upi-section-heading">Or Pay Using Any Installed UPI App:</div>
+            <div class="upi-section-heading">Pay Using Any Installed UPI App:</div>
             
             <div class="upi-apps-grid">
               <button type="button" class="upi-app-button" id="appPhonepe">
