@@ -142,10 +142,11 @@ document.addEventListener('DOMContentLoaded', () => {
     syncStockFromCloud();
     try { populateGorakhpurAreas(); } catch (e) { console.warn('Gorakhpur areas error', e); }
     try { renderMainMenu(); } catch (e) { console.warn('Main menu error', e); }
+    try { renderShopByCategoryStrip(); } catch (e) { console.warn('Shop by category error', e); }
     try { renderCategories(); } catch (e) { console.warn('Categories error', e); }
     try { renderProducts(); } catch (e) { console.warn('Products error', e); }
     try { renderCustomerAuthUI(); } catch (e) { console.warn('Customer auth UI error', e); }
-    try { checkAndEnforceCustomerAccessGate(); } catch (e) { console.warn('Customer access gate error', e); }
+    // Do NOT show sign-in gate on page load; sign-in/sign-up is triggered on Checkout
     try { bindEvents(); } catch (e) { console.warn('Bind events error', e); }
     
     // Subscribe to cart
@@ -167,6 +168,26 @@ document.addEventListener('DOMContentLoaded', () => {
       opt.textContent = area;
       if (area.includes('Chargawan')) opt.selected = true;
       elements.areaSelect.appendChild(opt);
+    });
+  }
+
+  function renderShopByCategoryStrip() {
+    const strip = document.getElementById('shopByCategoryStrip');
+    if (!strip || typeof SHALOM_CATEGORIES === 'undefined') return;
+    strip.innerHTML = SHALOM_CATEGORIES.map(cat => `
+      <button type="button" class="shop-cat-card" data-cat-id="${cat.id}">
+        <div class="shop-cat-img-wrap">
+          <img src="${cat.image}" alt="${cat.name}" loading="lazy" />
+        </div>
+        <div class="shop-cat-name">${cat.name}</div>
+      </button>
+    `).join('');
+    strip.querySelectorAll('.shop-cat-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const catId = btn.getAttribute('data-cat-id');
+        selectCategoryAndSubCategory(catId, 'all');
+        document.getElementById('productsCatalogSection')?.scrollIntoView({ behavior: 'smooth' });
+      });
     });
   }
 
@@ -1146,6 +1167,10 @@ document.addEventListener('DOMContentLoaded', () => {
           saveCustomerSession(verifiedName, verifiedPhone, session.address || '', true);
           closeCustomerLoginModal();
           showToast(`🎉 Welcome, ${verifiedName}! Verified via WhatsApp (+${verifiedPhone}).`, 'success');
+          if (pendingCheckoutAfterLogin) {
+            pendingCheckoutAfterLogin = false;
+            openBillingCheckoutView();
+          }
         },
         onCancel: () => closeCustomerLoginModal()
       });
@@ -2026,25 +2051,37 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
       });
     }
 
-    // Proceed to Checkout
+  let pendingCheckoutAfterLogin = false;
+
+  function openBillingCheckoutView() {
+    switchView('billing');
+    const curDel = shalomCart.selectedDelivery || 'upto5km';
+    document.querySelectorAll('input[name="checkoutDelivery"]').forEach(r => {
+      r.checked = (r.value === curDel);
+    });
+    handleDeliveryGeoPrompt(curDel, false);
+    const session = getCustomerSession();
+    if (session) {
+      if (document.getElementById('billingName')) document.getElementById('billingName').value = session.name || '';
+      if (document.getElementById('billingPhone')) document.getElementById('billingPhone').value = session.phone || '';
+    }
+  }
+
+  // Proceed to Checkout (Require Sign-In / Sign-Up only here)
     elements.proceedToCheckoutBtn?.addEventListener('click', () => {
       if (shalomCart.items.length === 0) {
         showToast('Your kart is empty. Please add items first.', 'error');
         return;
       }
       closeCartDrawer();
-      switchView('billing');
-      const curDel = shalomCart.selectedDelivery || 'upto5km';
-      document.querySelectorAll('input[name="checkoutDelivery"]').forEach(r => {
-        r.checked = (r.value === curDel);
-      });
-      handleDeliveryGeoPrompt(curDel, false);
       const session = getCustomerSession();
-      if (session) {
-        if (document.getElementById('billingName')) document.getElementById('billingName').value = session.name || '';
-        if (document.getElementById('billingPhone')) document.getElementById('billingPhone').value = session.phone || '';
-        if (document.getElementById('billingAddress')) document.getElementById('billingAddress').value = session.address || '';
+      if (!session || !session.phone) {
+        pendingCheckoutAfterLogin = true;
+        showToast('Please Sign In or Sign Up to continue to checkout.', 'info');
+        openCustomerLoginModal();
+        return;
       }
+      openBillingCheckoutView();
     });
 
     // Back buttons

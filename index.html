@@ -20,7 +20,7 @@
   <link rel="icon" href="images/icon-192.png">
   
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/styles.css?v=20261201">
+  <link rel="stylesheet" href="css/styles.css?v=20261202">
   
   <!-- QR Code Library CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -30,15 +30,8 @@
 
   <!-- Top Announcement Bar -->
   <aside class="top-ticker-bar" aria-label="Store Announcements">
-    <div class="ticker-content">
-      <div class="ticker-left">
-        <span class="ticker-tag">GORAKHPUR, UP</span>
-        <span>🏬 Pick from Store: <strong>FREE</strong> • 🛵 Delivery Up to 5 Km: <strong>₹50</strong> • 🚚 Up to 10 Km: <strong>₹100</strong></span>
-      </div>
-      <div class="ticker-right">
-        <span class="ticker-link">⚡ UPI: <strong>7379325499@ybl</strong></span>
-        <span class="ticker-link">📞 Support: <strong>+91 73793 25499</strong></span>
-      </div>
+    <div class="ticker-content" style="justify-content: center; text-align: center;">
+      <span>Pick from Store: <strong>FREE</strong> • Delivery up to 5 Km: <strong>₹50</strong> • Up to 10 Km: <strong>₹100</strong></span>
     </div>
   </aside>
 
@@ -61,7 +54,7 @@
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="text" id="searchInput" class="search-input-field" placeholder="Search from 1,281 items (chips, spices, bibles, cables)..." autocomplete="off">
+        <input type="text" id="searchInput" class="search-input-field" placeholder="Search banana chips, spices, church articles..." autocomplete="off">
         <button type="button" class="btn-scan-camera" id="btnMobileScan" title="Scan Product Barcode / QR with Camera">
           <span>📷 Scan</span>
         </button>
@@ -99,8 +92,8 @@
 
     </div>
 
-    <!-- Main Category Navigation Bar with Dropdown Items & Pictures -->
-    <nav class="main-category-menu-bar" id="mainCategoryMenuBar" aria-label="Main Store Categories">
+    <!-- Main Category Navigation Bar (kept for JS compatibility, visually replaced by Shop by Category cards below Hero) -->
+    <nav class="main-category-menu-bar" id="mainCategoryMenuBar" aria-label="Main Store Categories" style="display: none;">
       <div class="menu-bar-container">
         
         <!-- All Categories Trigger -->
@@ -137,42 +130,38 @@
           <div class="hero-overlay"></div>
         </div>
         <div class="hero-content">
-          <div class="hero-badge-pill">
-            <span>📍 Gorakhpur, Uttar Pradesh</span>
-          </div>
           <h1 class="hero-title">
-            Shalom Kerala Stores <span>Gorakhpur</span>
+            Authentic Kerala <span>Heritage in Gorakhpur</span>
           </h1>
-          <div class="hero-malayalam">ശാലോം കേരള സ്റ്റോർസ് • ഗോരഖ്പൂർ</div>
           <p class="hero-desc">
-            Your destination in Gorakhpur for authentic Kerala food items, Church devotional articles, and quality stationery. Enjoy doorstep delivery across Gorakhpur or free store pickup.
+            Fresh Malabar spices, homemade snacks, devotional articles &amp; stationery.
           </p>
 
-          <div class="hero-features-list">
-            <span class="hero-feat-item">🏬 Pick from Store: FREE</span>
-            <span class="hero-feat-item">🛵 Delivery &lt; 5 Km: ₹50</span>
-            <span class="hero-feat-item">🚚 Delivery &lt; 10 Km: ₹100</span>
-            <span class="hero-feat-item">⚡ Instant UPI: 7379325499@ybl</span>
-          </div>
-
           <div class="hero-cta-group">
-            <a href="#productsCatalogSection" class="btn btn-primary btn-large">
-              Browse 1,281 Catalog Items
+            <a href="#productsCatalogSection" class="btn btn-primary btn-large" style="border-radius: 999px;">
+              Shop Authentic Collection
             </a>
-            <button type="button" class="btn btn-emerald" onclick="document.getElementById('navOrdersBtn').click();">
-              Track Past Bills & Receipts
-            </button>
           </div>
         </div>
       </section>
     </div>
 
+    <!-- Shop by Category Visual Strip -->
+    <section class="shop-by-category-section" aria-label="Shop by Category">
+      <div class="shop-cat-header">
+        <h2>Shop by Category</h2>
+      </div>
+      <div class="shop-cat-strip" id="shopByCategoryStrip">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </section>
+
     <!-- Catalog Controls: Category Pills & Sub-pills -->
     <section class="catalog-controls-container" id="productsCatalogSection">
       <div class="controls-header-row">
         <div class="section-title-wrap">
-          <h2>Store Catalog & Inventory</h2>
-          <div class="section-subtitle" id="productCount">Loading 1,281 Shalom items...</div>
+          <h2>Featured Products</h2>
+          <div class="section-subtitle" id="productCount">Loading Shalom items...</div>
         </div>
         
         <div class="filter-controls-right">
