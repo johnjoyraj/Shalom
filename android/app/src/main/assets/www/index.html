@@ -328,7 +328,7 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-large btn-block" id="payUpiBtn">
-              Proceed to UPI Payment (7379325499@ybl) →
+              Proceed to Payment (Razorpay / UPI) →
             </button>
           </form>
         </section>
@@ -418,10 +418,26 @@
             </div>
           </div>
 
-          <!-- Column 2: UPI Apps & Verification -->
+          <!-- Column 2: Razorpay, UPI Apps & Verification -->
           <div class="upi-actions-column">
-            
-            <div class="upi-section-heading">Pay Using Any Installed UPI App:</div>
+
+            <!-- Razorpay.me Gateway Card -->
+            <div style="background: linear-gradient(135deg, #072654, #0c3b7a); border: 1.5px solid #3b82f6; border-radius: 12px; padding: 14px; margin-bottom: 14px; color: #ffffff;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                <div>
+                  <div style="font-weight: 800; font-size: 0.95rem; color: #ffffff;">💳 Pay Online via Razorpay</div>
+                  <div style="font-size: 0.76rem; color: #bfdbfe;">UPI, Cards, Netbanking &amp; Wallets • <strong>razorpay.me/@shalomconnect</strong></div>
+                </div>
+              </div>
+              <a href="https://razorpay.me/@shalomconnect" target="_blank" rel="noopener noreferrer" id="payRazorpayBtn" class="btn btn-block" style="background: #2563eb; color: #ffffff; border: 1px solid #60a5fa; font-weight: 800; text-decoration: none; text-align: center; padding: 11px 14px; border-radius: 8px; display: block;">
+                💳 Pay <span id="razorpayPayAmount">₹0</span> on Razorpay ↗
+              </a>
+              <div style="font-size: 0.72rem; color: #dbeafe; margin-top: 6px; text-align: center;">
+                After paying on Razorpay, enter your Payment ID / UTR below to confirm your order.
+              </div>
+            </div>
+
+            <div class="upi-section-heading">Or Pay Using Any Installed UPI App:</div>
             
             <div class="upi-apps-grid">
               <button type="button" class="upi-app-button" id="appPhonepe">
@@ -463,11 +479,11 @@
               </button>
 
               <div style="text-align: center; font-size: 0.72rem; color: var(--text-muted); margin: 6px 0;">
-                — OR enter 12-digit UTR / Ref Number from your bank app —
+                — OR enter 12-digit UTR / Razorpay Payment ID —
               </div>
 
               <div class="manual-utr-form">
-                <input type="text" id="utrInput" class="utr-input" placeholder="e.g. 429188491028" maxlength="16">
+                <input type="text" id="utrInput" class="utr-input" placeholder="e.g. 429188491028 or pay_..." maxlength="24">
                 <button type="button" class="btn btn-emerald btn-sm" id="manualVerifyBtn">Verify Bill</button>
               </div>
             </div>

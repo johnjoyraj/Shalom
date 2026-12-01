@@ -1702,6 +1702,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (elements.upiAmountDisplay) {
       elements.upiAmountDisplay.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
     }
+    const rzpAmtEl = document.getElementById('razorpayPayAmount');
+    if (rzpAmtEl) {
+      rzpAmtEl.textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
+    }
+    const rzpBtn = document.getElementById('payRazorpayBtn');
+    if (rzpBtn) {
+      const rzpBase = (window.STORE_CONFIG && window.STORE_CONFIG.razorpayUrl) || 'https://razorpay.me/@shalomconnect';
+      rzpBtn.href = rzpBase;
+      rzpBtn.onclick = () => {
+        if (order && order.payment) order.payment.method = 'Razorpay (razorpay.me/@shalomconnect)';
+        showToast(`Opening Razorpay for ₹${grandTotal}. Enter Payment ID below after paying.`, 'info');
+      };
+    }
     if (elements.upiOrderIdDisplay) {
       elements.upiOrderIdDisplay.textContent = order.orderId;
     }
