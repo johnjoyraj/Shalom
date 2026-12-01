@@ -4044,10 +4044,174 @@ button, input, select, textarea {
 
 @media (max-width: 600px) {
   .floating-camera-scan-fab {
-    bottom: 20px;
-    right: 16px;
-    padding: 10px 16px;
-    font-size: 0.88rem;
+    bottom: 14px;
+    right: 12px;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
+}
+
+/* ==========================================================================
+   LUXURY TROPICAL EMERALD & WARM GOLD STOREFRONT REDESIGN (VISUAL-ONLY)
+   ========================================================================== */
+body {
+  background-color: #fafaf7 !important;
+}
+
+.top-ticker-bar {
+  background: linear-gradient(90deg, #041d14 0%, #093526 50%, #041d14 100%);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+header.site-header {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 2px solid rgba(212, 175, 55, 0.3);
+  box-shadow: 0 6px 24px rgba(6, 43, 30, 0.08);
+}
+
+.brand-icon-box {
+  background: linear-gradient(135deg, #0c3c2e, #062b1e);
+  border: 1.5px solid #d4af37;
+  box-shadow: 0 4px 12px rgba(12, 60, 46, 0.25);
+}
+
+.header-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  padding: 4px 6px 4px 14px;
+  box-shadow: 0 2px 10px rgba(6, 43, 30, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.header-search:focus-within {
+  border-color: #0c3c2e;
+  box-shadow: 0 0 0 3px rgba(12, 60, 46, 0.12);
+}
+
+.header-search .search-icon-svg {
+  position: static;
+  transform: none;
+  flex-shrink: 0;
+  color: #0c3c2e;
+}
+
+.header-search .search-input-field {
+  border: none !important;
+  box-shadow: none !important;
+  padding: 8px 6px !important;
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+}
+
+.header-search .btn-scan-camera {
+  border-radius: 999px;
+  padding: 7px 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: linear-gradient(135deg, #0c3c2e, #062b1e);
+  color: #f4df91;
+  border: 1px solid #d4af37;
+  font-weight: 700;
+}
+
+.kart-trigger-btn {
+  background: linear-gradient(135deg, #d4af37, #b89223) !important;
+  color: #03140e !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.35);
+}
+
+.kart-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kart-badge {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  background: #062b1e !important;
+  color: #f4df91 !important;
+  border: 1.5px solid #ffffff;
+  font-size: 0.7rem;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.main-category-menu-bar {
+  background: #062b1e;
+  border-bottom: 2px solid rgba(212, 175, 55, 0.35);
+}
+
+.hero-section {
+  border-radius: 20px !important;
+  overflow: hidden;
+  border: 1.5px solid rgba(212, 175, 55, 0.4);
+  box-shadow: 0 18px 40px rgba(6, 43, 30, 0.16);
+}
+
+.hero-overlay {
+  background: linear-gradient(90deg, rgba(4, 24, 17, 0.94) 0%, rgba(6, 43, 30, 0.82) 52%, rgba(6, 43, 30, 0.35) 100%) !important;
+}
+
+.product-card {
+  border-radius: 16px !important;
+  border: 1px solid #e5e7eb !important;
+  box-shadow: 0 4px 16px rgba(6, 43, 30, 0.05) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(212, 175, 55, 0.6) !important;
+  box-shadow: 0 14px 28px rgba(6, 43, 30, 0.12) !important;
+}
+
+.product-card .product-price-current,
+.product-card .price-tag {
+  color: #062b1e !important;
+  font-weight: 800;
+}
+
+.product-card .btn-add-to-cart,
+.product-card .add-to-cart-btn {
+  background: linear-gradient(135deg, #0c3c2e, #062b1e) !important;
+  color: #f4df91 !important;
+  border: 1px solid rgba(212, 175, 55, 0.45) !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+}
+
+.product-card .btn-add-to-cart:hover,
+.product-card .add-to-cart-btn:hover {
+  background: linear-gradient(135deg, #d4af37, #b89223) !important;
+  color: #03140e !important;
+}
+
+@media (max-width: 768px) {
+  .header-container {
+    gap: 10px;
+  }
+  .header-search {
+    order: 3;
+    width: 100%;
+    flex-basis: 100%;
   }
 }
 
