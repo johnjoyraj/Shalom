@@ -1712,7 +1712,10 @@ document.addEventListener('DOMContentLoaded', () => {
       rzpBtn.href = rzpBase;
       rzpBtn.onclick = () => {
         if (order && order.payment) order.payment.method = 'Razorpay (razorpay.me/@shalomconnect2027)';
-        showToast(`Opening Razorpay for ₹${grandTotal}. Enter Payment ID below after paying.`, 'info');
+        try {
+          if (navigator.clipboard) navigator.clipboard.writeText(String(grandTotal));
+        } catch (e) {}
+        showToast(`Amount ₹${grandTotal} copied! Enter ₹${grandTotal} on Razorpay & paste Payment ID below.`, 'info');
       };
     }
     if (elements.upiOrderIdDisplay) {
