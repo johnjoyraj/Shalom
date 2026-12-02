@@ -846,7 +846,7 @@
           <div>
             <h3 style="margin:0;color:#f4df91;font-size:1.1rem;">${isHi ? HI_TEXT.modalTitle : "📋 Daily Store Tasks &amp; Shift Reminders"} (${esc(today)})</h3>
             <div style="font-size:0.78rem;color:#9bb2a7;margin-top:3px;">
-              ${esc(hoursLabel)} • ${isHi ? HI_TEXT.rosterLabel : "Roster"} (${esc(dayLabel)}): ${isHi ? HI_TEXT.openLabel : "Open"}: <b>${esc(roster.opening)}</b> | ${isHi ? HI_TEXT.stockLabel : "Stock"}: <b>${esc(roster.stockCheck)}</b> | ${isHi ? HI_TEXT.closeLabel : "Close"}: <b>${esc(roster.closing)}</b>
+              ${isHi ? "<b>अंजना (शॉप मैनेजर)</b> द्वारा पूरा किया जाना है" : "To be completed by <b>Anjana, Shop Manager</b>"}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;shrink:0;">
