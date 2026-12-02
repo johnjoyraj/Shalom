@@ -2762,9 +2762,8 @@
       SHALOM_PRODUCTS.forEach(p => {
         let stock = (overrides[p.id] !== undefined) ? Number(overrides[p.id]) : (Number(p.stock) || 0);
         if (stock < 0) stock = 0;
-        const meta = (typeof ShalomERPCore !== 'undefined') ? ShalomERPCore.getProductCostMeta(p) : { purchasePrice: null, isAvailable: false };
-        const unitCost = meta.isAvailable ? meta.purchasePrice : (Number(p.price) || 0);
-        totalValuation += (unitCost * stock);
+        const sellingPrice = Number(p.price) || 0;
+        totalValuation += (sellingPrice * stock);
         totalUnits += stock;
         if (stock === 0) outOfStockCount++;
         else if (stock <= 5) lowStockCount++;

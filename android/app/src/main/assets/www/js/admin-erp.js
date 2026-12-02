@@ -1279,54 +1279,284 @@
   }
 
   // =========================================================================
-  // 8 & 14. INVENTORY VALUATION + STOCK MOVEMENT & ADJUSTMENT (Admin-Only)
+  // 8 & 14. INVENTORY VALUATION (SELLING PRICE) + BARCODE STOCK CHECK
   // =========================================================================
+  const STOCK_CHECK_DRAFT_KEY = "shalom_stock_check_draft_v1";
+  let stockCheckRows = [];
+  let stockCheckManualMode = false;
+  let stockCheckNotFound = "";
+
+  function playStockCheckBeep(ok = true) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = ok ? 880 : 320;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (ok ? 0.09 : 0.18));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (ok ? 0.09 : 0.18));
+    } catch (e) {}
+  }
+
+  function loadStockCheckDraft() {
+    try {
+      const raw = localStorage.getItem(STOCK_CHECK_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.rows)) stockCheckRows = parsed.rows;
+      }
+    } catch (e) {}
+  }
+
+  function saveStockCheckDraft() {
+    try {
+      localStorage.setItem(STOCK_CHECK_DRAFT_KEY, JSON.stringify({
+        updatedAt: new Date().toISOString(),
+        rows: stockCheckRows
+      }));
+      alert(`✅ Saved Stock Check draft (${stockCheckRows.length} SKUs).`);
+    } catch (e) {
+      alert("Failed to save draft.");
+    }
+  }
+
+  function scanStockCheckCode(rawInput) {
+    const q = String(rawInput || "").trim().toLowerCase();
+    if (!q) return;
+    const products = getProducts();
+    let matched = products.find(p =>
+      String(p.code || "").trim().toLowerCase() === q ||
+      String(p.id || "").trim().toLowerCase() === q
+    );
+    if (!matched) {
+      const partials = products.filter(p =>
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.code || "").toLowerCase().includes(q)
+      );
+      if (partials.length === 1) matched = partials[0];
+    }
+
+    if (!matched) {
+      playStockCheckBeep(false);
+      stockCheckNotFound = String(rawInput || "").trim();
+      renderStockCheckPanel();
+      return;
+    }
+
+    stockCheckNotFound = "";
+    playStockCheckBeep(true);
+    const sysQty = ShalomERPCore.getLiveStock(matched);
+    const sellingPrice = Number(matched.price) || 0;
+    const existingIdx = stockCheckRows.findIndex(r => r.itemId === matched.id);
+
+    if (existingIdx >= 0) {
+      if (!stockCheckManualMode) {
+        stockCheckRows[existingIdx].countedQty = Number(stockCheckRows[existingIdx].countedQty) + 1;
+      }
+    } else {
+      stockCheckRows.unshift({
+        itemId: matched.id,
+        name: matched.name,
+        code: matched.code || matched.id,
+        systemQty: sysQty,
+        countedQty: 1,
+        sellingPrice
+      });
+    }
+
+    renderStockCheckPanel(matched.id);
+    if (stockCheckManualMode) {
+      setTimeout(() => {
+        const qEl = document.getElementById(`scQty_${matched.id}`);
+        if (qEl) qEl.focus();
+      }, 30);
+    } else {
+      const inp = document.getElementById("scScanInput");
+      if (inp) { inp.value = ""; inp.focus(); }
+    }
+  }
+
+  function updateStockCheckQty(itemId, val) {
+    const qty = Math.max(0, Number(val) || 0);
+    const row = stockCheckRows.find(r => r.itemId === itemId);
+    if (row) row.countedQty = qty;
+    renderStockCheckPanel();
+  }
+
+  function removeStockCheckRow(itemId) {
+    stockCheckRows = stockCheckRows.filter(r => r.itemId !== itemId);
+    renderStockCheckPanel();
+  }
+
+  async function applyStockCheckReconcile() {
+    if (!stockCheckRows.length) return;
+    if (!confirm(`Apply stock adjustment for ${stockCheckRows.length} SKU(s) using Selling Price valuation?`)) return;
+
+    for (const r of stockCheckRows) {
+      const prod = getProducts().find(p => p.id === r.itemId);
+      const prevStock = prod ? ShalomERPCore.getLiveStock(prod) : r.systemQty;
+      const counted = Number(r.countedQty) || 0;
+      await ShalomERPCore.setLiveStock(r.itemId, counted);
+      await ShalomERPCore.recordStockMovement({
+        type: "ADJUSTMENT",
+        productId: r.itemId,
+        productCode: r.code || "",
+        productName: r.name,
+        qtyDelta: counted - prevStock,
+        prevStock,
+        newStock: counted,
+        unitCost: r.sellingPrice,
+        reason: `Barcode Stock Check (Selling Price: ₹${r.sellingPrice})`,
+        staffName: "Admin"
+      });
+    }
+
+    localStorage.removeItem(STOCK_CHECK_DRAFT_KEY);
+    const count = stockCheckRows.length;
+    stockCheckRows = [];
+    if (typeof recalculateDashboardMetrics === "function") recalculateDashboardMetrics();
+    renderValuationModule();
+    alert(`✅ Reconciled ${count} SKU(s) and logged adjustments at Selling Price!`);
+  }
+
+  function exportStockCheckCSV() {
+    if (!stockCheckRows.length) return alert("Scan at least one item first.");
+    const csvRows = stockCheckRows.map(r => {
+      const varQty = r.countedQty - r.systemQty;
+      const lineVal = r.countedQty * r.sellingPrice;
+      const varVal = varQty * r.sellingPrice;
+      return [r.code, r.name, r.systemQty, r.countedQty, varQty, r.sellingPrice.toFixed(2), lineVal.toFixed(2), varVal.toFixed(2)];
+    });
+    ShalomERPCore.exportToCSV(
+      `shalom_stock_check_${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Barcode/SKU", "Item Name", "System Qty", "Counted Qty", "Variance Qty", "Unit Selling Price", "Total Selling Value", "Variance Selling Value"],
+      csvRows
+    );
+  }
+
+  function renderStockCheckPanel(highlightId = "") {
+    const box = document.getElementById("stockCheckContainer");
+    if (!box) return;
+
+    let totalUnits = 0, totalSellingVal = 0, totalVarQty = 0, totalVarVal = 0;
+    stockCheckRows.forEach(r => {
+      const varQty = r.countedQty - r.systemQty;
+      totalUnits += r.countedQty;
+      totalSellingVal += r.countedQty * r.sellingPrice;
+      totalVarQty += varQty;
+      totalVarVal += varQty * r.sellingPrice;
+    });
+
+    box.innerHTML = `
+      <div class="erp-card" style="margin-bottom:16px; border-color:rgba(52,211,153,0.4);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h3 class="erp-card-title" style="margin:0;">📷 Barcode Stock Check &amp; Valuation (Selling Price)</h3>
+            <div style="font-size:0.78rem; color:#94a3b8;">Scan barcode with hardware scanner (Enter) or search SKU/Item Name • All totals strictly use Selling Price</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="hero-btn" style="padding:6px 10px; font-size:0.78rem;" onclick="ShalomAdminERP.saveStockCheckDraft()" ${!stockCheckRows.length ? "disabled" : ""}>💾 Save Draft</button>
+            <button type="button" class="hero-btn" style="padding:6px 10px; font-size:0.78rem;" onclick="ShalomAdminERP.exportStockCheckCSV()" ${!stockCheckRows.length ? "disabled" : ""}>⬇️ Export Sheet</button>
+            <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="ShalomAdminERP.applyStockCheckReconcile()" ${!stockCheckRows.length ? "disabled" : ""}>✅ Apply Stock Adjustment</button>
+          </div>
+        </div>
+
+        ${stockCheckNotFound ? `
+          <div style="background:rgba(239,68,68,0.15); border:1px solid #ef4444; color:#fca5a5; padding:8px 12px; border-radius:8px; margin-bottom:10px; font-size:0.82rem; display:flex; justify-content:space-between; align-items:center;">
+            <span>⚠️ Barcode/SKU "<strong>${esc(stockCheckNotFound)}</strong>" not found in catalog.</span>
+            <a href="inventory.html" target="_blank" class="hero-btn" style="padding:4px 8px; font-size:0.75rem; text-decoration:none;">+ Create Item in Inventory</a>
+          </div>` : ""}
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+          <input type="text" id="scScanInput" class="erp-input" style="flex:1; min-width:220px;" placeholder="Scan barcode (Enter) or type SKU / Item Name..." onkeydown="if(event.key==='Enter'){event.preventDefault(); ShalomAdminERP.scanStockCheckCode(this.value);}">
+          <button type="button" class="hero-btn primary" style="padding:7px 14px; font-size:0.8rem;" onclick="ShalomAdminERP.scanStockCheckCode(document.getElementById('scScanInput').value)">Scan / Add</button>
+          <label style="font-size:0.8rem; color:#cbd5e1; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" ${stockCheckManualMode ? "checked" : ""} onchange="ShalomAdminERP.toggleStockCheckManual(this.checked)"> Manual Qty Mode
+          </label>
+        </div>
+
+        <div class="erp-kpi-strip" style="margin-bottom:12px;">
+          <div class="erp-stat-pill"><span>Scanned SKUs</span><strong>${stockCheckRows.length}</strong></div>
+          <div class="erp-stat-pill"><span>Counted Units</span><strong>${totalUnits}</strong></div>
+          <div class="erp-stat-pill"><span>Total Counted Selling Value</span><strong style="color:#34d399;">${fmt(totalSellingVal)}</strong></div>
+          <div class="erp-stat-pill"><span>Variance Qty</span><strong style="color:${totalVarQty === 0 ? "#34d399" : totalVarQty > 0 ? "#38bdf8" : "#f87171"};">${totalVarQty > 0 ? "+" : ""}${totalVarQty}</strong></div>
+          <div class="erp-stat-pill"><span>Variance Selling Value</span><strong style="color:${totalVarVal === 0 ? "#34d399" : totalVarVal > 0 ? "#38bdf8" : "#f87171"};">${totalVarVal > 0 ? "+" : ""}${fmt(totalVarVal)}</strong></div>
+        </div>
+
+        <div style="overflow-x:auto; max-height:320px;">
+          <table class="erp-table">
+            <thead><tr><th>Item Name</th><th>Barcode / SKU</th><th>System Qty</th><th>Counted Qty</th><th>Variance</th><th>Unit Selling Price</th><th>Line Selling Value</th><th>Action</th></tr></thead>
+            <tbody>
+              ${stockCheckRows.length ? stockCheckRows.map(r => {
+                const varQty = r.countedQty - r.systemQty;
+                const lineVal = r.countedQty * r.sellingPrice;
+                const bg = r.itemId === highlightId ? "background:rgba(16,185,129,0.18);" : "";
+                return `
+                  <tr style="${bg}">
+                    <td><strong>${esc(r.name)}</strong></td>
+                    <td style="font-family:var(--font-mono);">${esc(r.code)}</td>
+                    <td>${r.systemQty}</td>
+                    <td><input id="scQty_${esc(r.itemId)}" type="number" min="0" step="any" class="erp-input" style="width:80px; padding:4px 6px;" value="${r.countedQty}" onchange="ShalomAdminERP.updateStockCheckQty('${esc(r.itemId)}', this.value)"></td>
+                    <td style="font-weight:700; color:${varQty === 0 ? "#34d399" : varQty > 0 ? "#38bdf8" : "#f87171"};">${varQty > 0 ? "+" : ""}${varQty}</td>
+                    <td>${fmt(r.sellingPrice)}</td>
+                    <td style="font-weight:700; color:#34d399;">${fmt(lineVal)}</td>
+                    <td><button type="button" class="hero-btn" style="padding:3px 7px; font-size:0.74rem; color:#f87171;" onclick="ShalomAdminERP.removeStockCheckRow('${esc(r.itemId)}')">✕</button></td>
+                  </tr>`;
+              }).join("") : '<tr><td colspan="8" style="text-align:center; color:#94a3b8; padding:16px;">Scan a barcode above to start counting stock.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
   function renderValuationModule() {
     const el = document.getElementById("erpPanel_valuation");
     if (!el) return;
+    if (!stockCheckRows.length) loadStockCheckDraft();
     const products = getProducts();
     const movements = ShalomERPCore.getStockMovements();
 
-    let totalCostVal = 0, totalRetailVal = 0, totalUnits = 0, missingCostCount = 0;
+    let totalRetailVal = 0, totalUnits = 0, lowStockCount = 0;
     const byCat = {};
     const rows = [];
 
     products.forEach(p => {
       const qty = ShalomERPCore.getLiveStock(p);
       const meta = ShalomERPCore.getProductCostMeta(p);
-      const retailPrice = Number(p.price) || 0;
-      const retailVal = qty * retailPrice;
-      const costVal = meta.isAvailable ? qty * meta.purchasePrice : 0;
+      const sellingPrice = Number(p.price) || 0;
+      const sellingVal = qty * sellingPrice;
 
       totalUnits += qty;
-      totalRetailVal += retailVal;
-      totalCostVal += costVal;
-      if (!meta.isAvailable) missingCostCount++;
+      totalRetailVal += sellingVal;
+      if (qty <= meta.lowStockAlert) lowStockCount++;
 
       const cat = p.categoryName || p.category || "Other";
-      if (!byCat[cat]) byCat[cat] = { cat, items: 0, units: 0, costVal: 0, retailVal: 0 };
+      if (!byCat[cat]) byCat[cat] = { cat, items: 0, units: 0, sellingVal: 0 };
       byCat[cat].items++;
       byCat[cat].units += qty;
-      byCat[cat].costVal += costVal;
-      byCat[cat].retailVal += retailVal;
+      byCat[cat].sellingVal += sellingVal;
 
       const matchSearch = !state.valSearch || p.name.toLowerCase().includes(state.valSearch) || (p.code || "").toLowerCase().includes(state.valSearch);
       const matchCat = state.valCategory === "ALL" || cat === state.valCategory;
-      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "MISSING_COST" && !meta.isAvailable) || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
+      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
       if (matchSearch && matchCat && matchFilter) {
-        rows.push({ p, qty, meta, retailPrice, retailVal, costVal });
+        rows.push({ p, qty, meta, sellingPrice, sellingVal });
       }
     });
 
     const catOptions = Object.keys(byCat).sort().map(c => `<option value="${esc(c)}" ${state.valCategory === c ? "selected" : ""}>${esc(c)}</option>`).join("");
-    const tableRows = rows.slice(0, 120).map(({ p, qty, meta, retailPrice, retailVal, costVal }) => `
+    const tableRows = rows.slice(0, 120).map(({ p, qty, meta, sellingPrice, sellingVal }) => `
       <tr>
         <td><strong>${esc(p.name)}</strong><br><small style="color:#94a3b8;">${esc(p.code || p.id)} | HSN: ${esc(meta.hsnCode || "N/A")}</small></td>
         <td>${qty}</td>
-        <td>${meta.isAvailable ? fmt(meta.purchasePrice) : '<span class="kpi-badge badge-payable">Unavailable</span>'}</td>
-        <td>${fmt(retailPrice)}</td>
-        <td><strong>${meta.isAvailable ? fmt(costVal) : "—"}</strong></td>
-        <td>${fmt(retailVal)}</td>
+        <td>${fmt(sellingPrice)}</td>
+        <td><strong style="color:#34d399;">${fmt(sellingVal)}</strong></td>
         <td><button class="hero-btn" style="padding:4px 8px; font-size:0.75rem;" onclick="ShalomAdminERP.promptStockCostAdjust('${esc(p.id)}')">✏️ Adjust</button></td>
       </tr>`).join("");
 
@@ -1343,17 +1573,18 @@
     el.innerHTML = `
       <div class="erp-card" style="margin-bottom:16px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <h3 class="erp-card-title" style="margin:0;">📦 Inventory Valuation (Cost vs Retail) &amp; Stock Movements</h3>
+          <h3 class="erp-card-title" style="margin:0;">📦 Inventory Valuation (Selling Price) &amp; Stock Movements</h3>
           <button class="hero-btn primary" onclick="ShalomAdminERP.exportValuationCSV()">⬇️ Export Valuation CSV</button>
         </div>
         <div class="erp-kpi-strip" style="margin-top:12px;">
           <div class="erp-stat-pill"><span>Total Units</span><strong>${totalUnits.toLocaleString("en-IN")}</strong></div>
-          <div class="erp-stat-pill"><span>Purchase Cost Value</span><strong style="color:var(--gold-light);">${fmt(totalCostVal)}</strong></div>
-          <div class="erp-stat-pill"><span>Retail Sale Value</span><strong style="color:#34d399;">${fmt(totalRetailVal)}</strong></div>
-          <div class="erp-stat-pill"><span>Potential Gross Margin</span><strong>${fmt(totalRetailVal - totalCostVal)}</strong></div>
-          <div class="erp-stat-pill"><span>Missing Purchase Cost</span><strong style="color:#fbbf24;">${missingCostCount} items</strong></div>
+          <div class="erp-stat-pill"><span>Total Stock Selling Value</span><strong style="color:#34d399;">${fmt(totalRetailVal)}</strong></div>
+          <div class="erp-stat-pill"><span>Total SKUs</span><strong>${products.length.toLocaleString("en-IN")}</strong></div>
+          <div class="erp-stat-pill"><span>Low / Out of Stock</span><strong style="color:#fbbf24;">${lowStockCount} items</strong></div>
         </div>
       </div>
+
+      <div id="stockCheckContainer"></div>
 
       <div class="erp-grid-2">
         <div class="erp-card">
@@ -1364,12 +1595,11 @@
             <select class="erp-input" style="width:auto;" onchange="ShalomAdminERP.setValFilter('valFilter', this.value)">
               <option value="ALL" ${state.valFilter === "ALL" ? "selected" : ""}>All Items</option>
               <option value="LOW_STOCK" ${state.valFilter === "LOW_STOCK" ? "selected" : ""}>Low / Out of Stock</option>
-              <option value="MISSING_COST" ${state.valFilter === "MISSING_COST" ? "selected" : ""}>Missing Cost</option>
             </select>
           </div>
           <div style="overflow-x:auto; max-height:480px;">
             <table class="erp-table">
-              <thead><tr><th>Product</th><th>Stock</th><th>Purchase Cost</th><th>Sale Price</th><th>Cost Value</th><th>Retail Value</th><th>Action</th></tr></thead>
+              <thead><tr><th>Product</th><th>Stock</th><th>Selling Price</th><th>Selling Value</th><th>Action</th></tr></thead>
               <tbody id="valTableBody">${tableRows}</tbody>
             </table>
           </div>
@@ -1386,23 +1616,22 @@
           </div>
         </div>
       </div>`;
+
+    renderStockCheckPanel();
   }
 
   async function promptStockCostAdjust(productId) {
     const prod = getProducts().find(p => p.id === productId);
     if (!prod) return;
     const prevStock = ShalomERPCore.getLiveStock(prod);
-    const meta = ShalomERPCore.getProductCostMeta(prod);
+    const sellingPrice = Number(prod.price) || 0;
 
-    const newStockStr = prompt(`Adjust Stock Qty for "${prod.name}" (Current: ${prevStock}):`, String(prevStock));
+    const newStockStr = prompt(`Adjust Stock Qty for "${prod.name}" (Current: ${prevStock}, Selling Price: ₹${sellingPrice}):`, String(prevStock));
     if (newStockStr === null) return;
     const newStock = Math.max(0, Number(newStockStr));
     if (isNaN(newStock)) return alert("Invalid stock number.");
 
-    const newCostStr = prompt(`Purchase Cost (₹) for "${prod.name}" (Current: ${meta.isAvailable ? meta.purchasePrice : "Unavailable"}):`, meta.isAvailable ? String(meta.purchasePrice) : "");
-    if (newCostStr === null) return;
-
-    const reason = prompt("Reason for adjustment (e.g. Opening Balance, Audit Count, Damage):", "Authorized Stock & Cost Adjustment") || "Manual Adjustment";
+    const reason = prompt("Reason for adjustment (e.g. Opening Balance, Audit Count, Damage):", "Authorized Stock Adjustment") || "Manual Adjustment";
 
     if (newStock !== prevStock) {
       await ShalomERPCore.setLiveStock(prod.id, newStock);
@@ -1414,13 +1643,10 @@
         qtyDelta: newStock - prevStock,
         prevStock,
         newStock,
-        unitCost: newCostStr !== "" ? Number(newCostStr) : meta.purchasePrice,
+        unitCost: sellingPrice,
         reason,
         staffName: "Admin"
       });
-    }
-    if (newCostStr !== "" && !isNaN(Number(newCostStr))) {
-      await ShalomERPCore.setProductCostOverride(prod.id, Number(newCostStr), meta.hsnCode, meta.gstRate);
     }
     if (typeof recalculateDashboardMetrics === "function") recalculateDashboardMetrics();
     renderValuationModule();
@@ -1435,23 +1661,20 @@
     products.forEach(p => {
       const qty = ShalomERPCore.getLiveStock(p);
       const meta = ShalomERPCore.getProductCostMeta(p);
-      const retailPrice = Number(p.price) || 0;
-      const retailVal = qty * retailPrice;
-      const costVal = meta.isAvailable ? qty * meta.purchasePrice : 0;
+      const sellingPrice = Number(p.price) || 0;
+      const sellingVal = qty * sellingPrice;
       const cat = p.categoryName || p.category || "Other";
       const matchSearch = !state.valSearch || p.name.toLowerCase().includes(state.valSearch) || (p.code || "").toLowerCase().includes(state.valSearch);
       const matchCat = state.valCategory === "ALL" || cat === state.valCategory;
-      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "MISSING_COST" && !meta.isAvailable) || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
-      if (matchSearch && matchCat && matchFilter) rows.push({ p, qty, meta, retailPrice, retailVal, costVal });
+      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
+      if (matchSearch && matchCat && matchFilter) rows.push({ p, qty, meta, sellingPrice, sellingVal });
     });
-    tbody.innerHTML = rows.slice(0, 120).map(({ p, qty, meta, retailPrice, retailVal, costVal }) => `
+    tbody.innerHTML = rows.slice(0, 120).map(({ p, qty, meta, sellingPrice, sellingVal }) => `
       <tr>
         <td><strong>${esc(p.name)}</strong><br><small style="color:#94a3b8;">${esc(p.code || p.id)} | HSN: ${esc(meta.hsnCode || "N/A")}</small></td>
         <td>${qty}</td>
-        <td>${meta.isAvailable ? fmt(meta.purchasePrice) : '<span class="kpi-badge badge-payable">Unavailable</span>'}</td>
-        <td>${fmt(retailPrice)}</td>
-        <td><strong>${meta.isAvailable ? fmt(costVal) : "—"}</strong></td>
-        <td>${fmt(retailVal)}</td>
+        <td>${fmt(sellingPrice)}</td>
+        <td><strong style="color:#34d399;">${fmt(sellingVal)}</strong></td>
         <td><button class="hero-btn" style="padding:4px 8px; font-size:0.75rem;" onclick="ShalomAdminERP.promptStockCostAdjust('${esc(p.id)}')">✏️ Adjust</button></td>
       </tr>`).join("");
     if (info) info.textContent = `Showing top ${Math.min(120, rows.length)} of ${rows.length} matching items.`;
@@ -1990,9 +2213,10 @@
     const rows = getProducts().map(p => {
       const qty = ShalomERPCore.getLiveStock(p);
       const m = ShalomERPCore.getProductCostMeta(p);
-      return [p.id, p.code, p.name, p.categoryName, m.hsnCode, qty, m.isAvailable ? m.purchasePrice : "Unavailable", p.price, m.isAvailable ? (qty * m.purchasePrice).toFixed(2) : "Unavailable", (qty * p.price).toFixed(2)];
+      const sellingPrice = Number(p.price) || 0;
+      return [p.id, p.code, p.name, p.categoryName, m.hsnCode, qty, sellingPrice, (qty * sellingPrice).toFixed(2)];
     });
-    ShalomERPCore.exportToCSV("shalom_inventory_valuation.csv", ["ID", "Code", "Name", "Category", "HSN", "Stock", "Purchase Cost", "Sale Price", "Cost Value", "Retail Value"], rows);
+    ShalomERPCore.exportToCSV("shalom_inventory_valuation_selling_price.csv", ["ID", "Code", "Name", "Category", "HSN", "Stock", "Selling Price", "Total Selling Value"], rows);
   }
 
   function exportPnLCSV(from, to) {
@@ -2061,6 +2285,13 @@
     openAdminBarcodeScanner,
     closeAdminBarcodeScanner,
     promptStockCostAdjust,
+    scanStockCheckCode,
+    updateStockCheckQty,
+    removeStockCheckRow,
+    saveStockCheckDraft,
+    applyStockCheckReconcile,
+    exportStockCheckCSV,
+    toggleStockCheckManual(val) { stockCheckManualMode = Boolean(val); renderStockCheckPanel(); },
     recordPartyPayment,
     adjustOpeningBalance,
     addNewPartyPrompt,
