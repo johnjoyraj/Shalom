@@ -8,6 +8,8 @@
   const state = {
     activeTab: "overview",
     purchaseCart: [],
+    transportRatePerKg: 20,
+    pdfPreview: null,
     fyStartYear: ShalomERPCore ? ShalomERPCore.getCurrentFYStartYear() : new Date().getFullYear(),
     dateFrom: "",
     dateTo: "",
@@ -166,13 +168,28 @@
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
             <h3 class="erp-card-title" style="margin:0;">🧾 Create Purchase Invoice (Stock Inward)</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <label style="font-size:0.75rem; color:#cbd5e1; display:inline-flex; align-items:center; gap:4px;">
+                <span>Transport (₹/kg):</span>
+                <input type="number" id="purTransportRateInput" value="${state.transportRatePerKg}" min="0" step="0.5" style="width:62px; padding:4px 6px; background:#031810; color:#f4df91; border:1px solid #d4af37; border-radius:6px; font-weight:700;" oninput="ShalomAdminERP.setTransportRate(this.value)">
+              </label>
               <input type="file" id="purXlsFileInput" accept=".xls,.xlsx,.csv" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromXLS(event)">
               <input type="file" id="purPdfFileInput" accept=".pdf" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromPDF(event)">
               <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="const inp=document.getElementById('purXlsFileInput'); if(inp){inp.value=''; inp.click();}">📥 Import XLS</button>
-              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border-color:#38bdf8;" onclick="document.getElementById('purPdfFileInput').click()">📄 Upload PDF Bill</button>
+              <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border-color:#38bdf8;" onclick="const inp=document.getElementById('purPdfFileInput'); if(inp){inp.value=''; inp.click();}">📄 Import from PDF</button>
               <button type="button" class="hero-btn" style="padding:6px 10px; font-size:0.78rem;" onclick="ShalomAdminERP.downloadPurchaseXLSTemplate()">⬇️ XLS Template</button>
             </div>
           </div>
+
+          <div id="purPdfDropZone" style="border:1.5px dashed rgba(56,189,248,0.45); border-radius:10px; padding:10px 14px; margin-bottom:12px; background:rgba(2,132,199,0.08); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; cursor:pointer;"
+               onclick="const inp=document.getElementById('purPdfFileInput'); if(inp){inp.value=''; inp.click();}"
+               ondragover="event.preventDefault(); this.style.borderColor='#38bdf8'; this.style.background='rgba(2,132,199,0.18)';"
+               ondragleave="this.style.borderColor='rgba(56,189,248,0.45)'; this.style.background='rgba(2,132,199,0.08)';"
+               ondrop="event.preventDefault(); this.style.borderColor='rgba(56,189,248,0.45)'; this.style.background='rgba(2,132,199,0.08)'; if(event.dataTransfer.files[0]) ShalomAdminERP.handlePdfFile(event.dataTransfer.files[0]);">
+            <span style="font-size:0.8rem; color:#bae6fd;">📄 <strong>Drag &amp; Drop Supplier Tax Invoice PDF here</strong> (or click to browse) — auto-calculates weight-based transport &amp; folds GST into Unit Cost</span>
+            <span style="font-size:0.74rem; color:#fbbf24; font-weight:700;">Rate: ₹${state.transportRatePerKg}/kg</span>
+          </div>
+
+          ${renderPdfPreviewBox()}
           <div class="erp-form-grid">
             <div>
               <label class="erp-label">Supplier / Vendor</label>
@@ -585,8 +602,233 @@
     reader.readAsArrayBuffer(file);
   }
 
-  async function importPurchaseFromPDF(event) {
+  function round2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  function parseUnitWeightKg(itemName, qty, totalLineWeightKg = 0) {
+    const nameStr = String(itemName || "");
+    const kgMatch = nameStr.match(/(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilogram|kilograms)\b/i);
+    if (kgMatch) return round2(parseFloat(kgMatch[1]));
+
+    const gmMatch = nameStr.match(/(\d+(?:\.\d+)?)\s*(?:gm|gms|grams|gram|g)\b/i);
+    if (gmMatch) return round2(parseFloat(gmMatch[1]) / 1000);
+
+    if (totalLineWeightKg > 0 && qty > 0) {
+      return round2(totalLineWeightKg / qty);
+    }
+    return 0;
+  }
+
+  function recalcPdfItem(item) {
+    const rateIncl = Math.max(0, Number(item.rateInclTax) || 0);
+    const discPct = Math.max(0, Math.min(100, Number(item.discPct) || 0));
+    const qty = Math.max(1, Number(item.qty) || 1);
+    const wt = Math.max(0, Number(item.unitWeightKg) || 0);
+    const trRate = Math.max(0, Number(state.transportRatePerKg) || 0);
+
+    const effectiveBase = discPct > 0 ? round2(rateIncl * (1 - discPct / 100)) : round2(rateIncl);
+    const transportPerUnit = round2(wt * trRate);
+    const finalUnitCost = round2(effectiveBase + transportPerUnit);
+
+    item.effectiveBaseRate = effectiveBase;
+    item.transportPerUnit = transportPerUnit;
+    item.finalUnitCost = finalUnitCost;
+    item.lineTotal = round2(qty * finalUnitCost);
+    return item;
+  }
+
+  function renderPdfPreviewBox() {
+    const pv = state.pdfPreview;
+    if (!pv) return "";
+
+    const missingWtCount = pv.items.filter(it => !(Number(it.unitWeightKg) > 0)).length;
+    const grandPreviewTotal = pv.items.reduce((s, it) => s + (Number(it.lineTotal) || 0), 0);
+
+    const rowsHtml = pv.items.map((it, idx) => {
+      const missingWt = !(Number(it.unitWeightKg) > 0);
+      const rowStyle = missingWt ? "background:rgba(245,158,11,0.22); border-left:4px solid #f59e0b;" : "";
+      return `
+        <tr style="${rowStyle}">
+          <td>${idx + 1}</td>
+          <td><input type="text" value="${esc(it.code)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'code',this.value)" style="width:88px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="text" value="${esc(it.name)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'name',this.value)" style="min-width:170px;width:100%;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="text" value="${esc(it.hsnCode)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'hsnCode',this.value)" style="width:74px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="number" min="1" value="${it.qty}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'qty',this.value)" style="width:58px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="number" step="0.01" min="0" value="${it.rateInclTax}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'rateInclTax',this.value)" style="width:74px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="number" step="0.01" min="0" max="100" value="${it.discPct}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'discPct',this.value)" style="width:56px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td>
+            <input type="number" step="0.001" min="0" value="${it.unitWeightKg}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'unitWeightKg',this.value)" style="width:68px;padding:3px 5px;background:${missingWt ? '#78350f' : '#031810'};color:#fff;border:1px solid ${missingWt ? '#fbbf24' : '#3d6052'};border-radius:4px;font-size:0.78rem;font-weight:700;">
+            ${missingWt ? '<div style="font-size:0.68rem;color:#fde68a;">Enter kg</div>' : ''}
+          </td>
+          <td style="font-size:0.8rem;color:#7dd3fc;">₹${Number(it.transportPerUnit).toFixed(2)}</td>
+          <td style="font-size:0.84rem;font-weight:800;color:#34d399;">₹${Number(it.finalUnitCost).toFixed(2)}</td>
+          <td style="font-size:0.78rem;color:#94a3b8;">0%</td>
+          <td style="font-weight:700;">₹${Number(it.lineTotal).toFixed(2)}</td>
+          <td><button type="button" class="hero-btn" style="padding:2px 6px;color:#f87171;" onclick="ShalomAdminERP.removePdfPreviewItem(${idx})">✕</button></td>
+        </tr>`;
+    }).join("");
+
+    return `
+      <div id="pdfImportPreviewBox" style="margin-bottom:16px;padding:14px;border-radius:12px;background:rgba(2,44,34,0.95);border:1.5px solid #38bdf8;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <h4 style="margin:0;color:#7dd3fc;font-size:0.96rem;">📄 PDF Invoice Preview &amp; Weight-Based Conversion (${pv.items.length} items)</h4>
+            <div style="font-size:0.76rem;color:#cbd5e1;">Tax &amp; Transport (₹${state.transportRatePerKg}/kg) are folded into Final Unit Cost; GST is set to 0%.</div>
+          </div>
+          ${missingWtCount > 0 ? `<span style="background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.76rem;font-weight:700;">⚠️ ${missingWtCount} row(s) missing weight — highlighted in yellow</span>` : ''}
+        </div>
+
+        <div class="erp-form-grid" style="margin-bottom:10px;">
+          <div><label class="erp-label">Supplier</label><input type="text" class="erp-input" value="${esc(pv.supplier)}" onchange="ShalomAdminERP.updatePdfHeader('supplier',this.value)"></div>
+          <div><label class="erp-label">Bill / Invoice No.</label><input type="text" class="erp-input" value="${esc(pv.billNo)}" onchange="ShalomAdminERP.updatePdfHeader('billNo',this.value)"></div>
+          <div><label class="erp-label">Date (YYYY-MM-DD)</label><input type="date" class="erp-input" value="${esc(pv.date)}" onchange="ShalomAdminERP.updatePdfHeader('date',this.value)"></div>
+        </div>
+
+        <div style="overflow-x:auto;max-height:360px;">
+          <table class="erp-table" style="font-size:0.78rem;">
+            <thead>
+              <tr><th>#</th><th>Code</th><th>Item Name</th><th>HSN</th><th>Qty</th><th>Rate (Incl.)</th><th>Disc %</th><th>Wt (kg)</th><th>Transp/u</th><th>Final Cost</th><th>GST</th><th>Total</th><th></th></tr>
+            </thead>
+            <tbody>${rowsHtml || '<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:16px;">No items extracted.</td></tr>'}</tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
+          <strong style="color:var(--gold-light);font-size:1rem;">Converted Purchase Total: ${fmt(grandPreviewTotal)} (GST: ₹0.00)</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.confirmPdfPreviewToPurchase()">✅ Confirm &amp; Add to Purchase</button>
+            <button type="button" class="hero-btn" onclick="ShalomAdminERP.exportPdfPreviewXLSX()">⬇️ Export CSV / XLSX</button>
+            <button type="button" class="hero-btn" style="color:#f87171;" onclick="ShalomAdminERP.cancelPdfPreview()">✕ Cancel</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function setTransportRate(val) {
+    state.transportRatePerKg = Math.max(0, Number(val) || 0);
+    if (state.pdfPreview && Array.isArray(state.pdfPreview.items)) {
+      state.pdfPreview.items.forEach(recalcPdfItem);
+      renderPurchasesModule();
+      const inp = document.getElementById("purTransportRateInput");
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    }
+  }
+
+  function updatePdfHeader(field, val) {
+    if (state.pdfPreview) state.pdfPreview[field] = String(val || "").trim();
+  }
+
+  function updatePdfPreviewItem(idx, field, val) {
+    if (!state.pdfPreview || !state.pdfPreview.items[idx]) return;
+    const it = state.pdfPreview.items[idx];
+    if (field === "code" || field === "name" || field === "hsnCode") it[field] = String(val || "").trim();
+    else it[field] = Number(val) || 0;
+    recalcPdfItem(it);
+    renderPurchasesModule();
+  }
+
+  function removePdfPreviewItem(idx) {
+    if (!state.pdfPreview) return;
+    state.pdfPreview.items.splice(idx, 1);
+    renderPurchasesModule();
+  }
+
+  function cancelPdfPreview() {
+    state.pdfPreview = null;
+    renderPurchasesModule();
+  }
+
+  function confirmPdfPreviewToPurchase() {
+    const pv = state.pdfPreview;
+    if (!pv || !pv.items.length) return;
+    pv.items.forEach((it, idx) => {
+      recalcPdfItem(it);
+      state.purchaseCart.push({
+        productId: it.matchedProductId || `PDF-${Date.now()}-${idx}`,
+        code: it.code || "",
+        name: it.name,
+        qty: Math.max(1, Number(it.qty) || 1),
+        unitCost: it.finalUnitCost,
+        gstRate: 0,
+        hsnCode: it.hsnCode || "",
+        taxInclusive: false
+      });
+    });
+
+    const supVal = pv.supplier;
+    const billVal = pv.billNo;
+    const dateVal = pv.date;
+    state.pdfPreview = null;
+    renderPurchasesModule();
+
+    if (supVal) {
+      const supEl = document.getElementById("purNewSupplierName");
+      if (supEl) supEl.value = supVal;
+    }
+    if (billVal) {
+      const billEl = document.getElementById("purBillNo");
+      if (billEl) billEl.value = billVal;
+    }
+    if (dateVal && /^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+      const dateEl = document.getElementById("purDate");
+      if (dateEl) dateEl.value = dateVal;
+    }
+    alert(`✅ Added ${pv.items.length} converted item(s) to Purchase Invoice with tax & transport folded into Unit Cost (GST = 0%).`);
+  }
+
+  function exportPdfPreviewXLSX() {
+    const pv = state.pdfPreview;
+    if (!pv || !pv.items.length) return;
+    const headers = ["Item Code", "Item Name", "Qty", "Unit Cost", "GST %", "HSN Code", "Supplier", "Bill No", "Date"];
+    const rows = pv.items.map(it => [
+      it.code || "",
+      it.name,
+      it.qty,
+      it.finalUnitCost,
+      0,
+      it.hsnCode || "",
+      pv.supplier || "",
+      pv.billNo || "",
+      pv.date || ""
+    ]);
+    if (typeof XLSX !== "undefined") {
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Purchase_Import");
+      XLSX.writeFile(wb, `purchase_${(pv.billNo || "converted").replace(/[^a-z0-9_-]/gi, "_")}.xlsx`);
+    } else {
+      ShalomERPCore.exportToCSV(`purchase_${(pv.billNo || "converted").replace(/[^a-z0-9_-]/gi, "_")}.csv`, headers, rows);
+    }
+  }
+
+  function normalizePdfDate(raw) {
+    const s = String(raw || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const months = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+    const monMatch = s.match(/(\d{1,2})[\-\s\/]([A-Za-z]{3,9})[\-\s\/](\d{2,4})/);
+    if (monMatch) {
+      const m = months[monMatch[2].slice(0, 3).toLowerCase()];
+      if (m) {
+        const yr = monMatch[3].length === 2 ? "20" + monMatch[3] : monMatch[3];
+        return `${yr}-${m}-${monMatch[1].padStart(2, "0")}`;
+      }
+    }
+    const numMatch = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    if (numMatch) {
+      const yr = numMatch[3].length === 2 ? "20" + numMatch[3] : numMatch[3];
+      return `${yr}-${numMatch[2].padStart(2, "0")}-${numMatch[1].padStart(2, "0")}`;
+    }
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function importPurchaseFromPDF(event) {
     const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    handlePdfFile(file).finally(() => { event.target.value = ""; });
+  }
+
+  async function handlePdfFile(file) {
     if (!file) return;
     if (typeof pdfjsLib === "undefined") {
       alert("PDF parser library is still loading or offline. Please check internet connection and try again.");
@@ -604,7 +846,7 @@
         const tc = await page.getTextContent();
         const byY = new Map();
         tc.items.forEach(item => {
-          const y = Math.round(item.transform[5] / 4) * 4;
+          const y = Math.round(item.transform[5] / 3) * 3;
           if (!byY.has(y)) byY.set(y, []);
           byY.get(y).push({ x: item.transform[4], str: item.str });
         });
@@ -615,89 +857,109 @@
       }
 
       const fullText = allLines.join("\n");
-      const billMatch = fullText.match(/(?:Invoice|Bill|PO)\s*(?:No\.?|Number|#)?\s*[:\-]?\s*([A-Z0-9\-\/]{3,24})/i);
-      const dateMatch = fullText.match(/(\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/);
-      const supMatch = fullText.match(/(?:Supplier|Vendor|From|M\/s\.?)\s*[:\-]?\s*([A-Za-z0-9\s&.,]{3,45})/i);
+      const billMatch = fullText.match(/(?:Invoice\s*No\.?|Bill\s*No\.?)\s*[:\-]?\s*([A-Z0-9\-\/]{3,30})/i);
+      const dateMatch = fullText.match(/(?:Dated|Invoice\s*Date|Date)\s*[:\-]?\s*(\d{1,2}[\-\s\/][A-Za-z]{3,9}[\-\s\/]\d{2,4}|\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
+      const supMatch = fullText.match(/(M\/s\.?\s+[A-Za-z0-9\s&.,]{3,50})/i)
+        || fullText.match(/(?:Supplier|Seller|From)\s*[:\-]\s*([A-Za-z0-9\s&.,]{3,50})/i);
 
-      let detectedDate = "";
-      if (dateMatch) {
-        const dStr = dateMatch[1];
-        if (/^\d{4}/.test(dStr)) detectedDate = dStr.replace(/\//g, "-");
-        else {
-          const parts = dStr.split(/[\/\-]/);
-          if (parts.length === 3) {
-            const yr = parts[2].length === 2 ? "20" + parts[2] : parts[2];
-            detectedDate = `${yr}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
-          }
-        }
+      let supplier = supMatch ? supMatch[1].trim() : "";
+      if (!supplier && allLines.length) {
+        const topCandidate = allLines.slice(0, 6).find(l => !/tax invoice|original|duplicate|page/i.test(l) && l.length >= 4);
+        if (topCandidate) supplier = topCandidate.slice(0, 50);
       }
+      const billNo = billMatch ? billMatch[1].trim() : `PDF-${Date.now().toString().slice(-6)}`;
+      const isoDate = dateMatch ? normalizePdfDate(dateMatch[1]) : new Date().toISOString().slice(0, 10);
 
       const products = getProducts();
       const byCode = new Map();
-      products.forEach(p => { if (p.code) byCode.set(String(p.code).trim().toLowerCase(), p); });
-
-      let matched = 0;
-      allLines.forEach(line => {
-        if (line.length < 4) return;
-        const lower = line.toLowerCase();
-        if (/total|subtotal|cgst|sgst|igst|invoice|bill no|gstin|phone|address/i.test(lower) && !/\d+\s+\d+/.test(line)) return;
-
-        let prod = null;
-        const tokens = line.split(/\s+/);
-        for (const t of tokens) {
-          if (t.length >= 4 && byCode.has(t.toLowerCase())) { prod = byCode.get(t.toLowerCase()); break; }
-        }
-        if (!prod) {
-          const upper = line.toUpperCase();
-          prod = products.find(p => p.name && p.name.length >= 5 && upper.includes(p.name.toUpperCase()));
-        }
-
-        if (prod) {
-          const nums = (line.match(/\b\d+(?:\.\d{1,2})?\b/g) || []).map(Number).filter(n => !isNaN(n) && n > 0 && n < 1000000);
-          const meta = ShalomERPCore.getProductCostMeta(prod);
-          let qty = 1, unitCost = meta.purchasePrice || 0, gstRate = meta.gstRate || 0;
-          if (nums.length >= 2) {
-            const smallInt = nums.find(n => Number.isInteger(n) && n >= 1 && n <= 500);
-            if (smallInt) qty = smallInt;
-            const costCandidate = nums.find(n => n !== qty && n !== Number(prod.code));
-            if (costCandidate) unitCost = costCandidate;
-          }
-          const gstHit = nums.find(n => [5, 12, 18, 28].includes(n) && line.includes("%"));
-          if (gstHit) gstRate = gstHit;
-
-          state.purchaseCart.push({
-            productId: prod.id,
-            code: prod.code || "",
-            name: prod.name,
-            qty,
-            unitCost,
-            gstRate,
-            hsnCode: meta.hsnCode || "",
-            taxInclusive: meta.purchaseTaxInclusive === "Inclusive"
-          });
-          matched++;
-        }
+      const byNormName = new Map();
+      const normText = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      products.forEach(p => {
+        if (p.code) byCode.set(String(p.code).trim().toLowerCase(), p);
+        if (p.name) byNormName.set(normText(p.name), p);
       });
 
-      renderPurchasesModule();
-      if (supMatch && supMatch[1]) {
-        const supEl = document.getElementById("purNewSupplierName");
-        if (supEl) supEl.value = supMatch[1].trim();
-      }
-      if (billMatch && billMatch[1]) {
-        const billEl = document.getElementById("purBillNo");
-        if (billEl) billEl.value = billMatch[1].trim();
-      }
-      if (detectedDate && /^\d{4}-\d{2}-\d{2}$/.test(detectedDate)) {
-        const dateEl = document.getElementById("purDate");
-        if (dateEl) dateEl.value = detectedDate;
+      const extracted = [];
+      for (let i = 0; i < allLines.length; i++) {
+        const line = allLines[i];
+        const lower = line.toLowerCase();
+        if (/^(mrp\/marginal|igst|cgst|sgst|round off|total|grand total|amount chargeable|declaration|authorised|sl\s*no|description of goods|continued|page \d)/i.test(lower)) continue;
+
+        // Match Tally-style row: starts with Sl No (1..999) + Description + HSN (4-8 digits) + Qty + unit + Rate(s)
+        const tallyMatch = line.match(/^(\d{1,3})\s+(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s*(?:bag|bags|packet|packets|pkt|pkts|pcs|nos|box|boxes|bottle|bottles|btl|kg|kgs|gm|gms|ltr|l|pack|unit|units)\b(.*)$/i);
+        if (tallyMatch) {
+          let desc = tallyMatch[2].replace(/MRP\/Marginal\s*:.*$/i, "").trim();
+          const hsn = tallyMatch[3].trim();
+          const qty = Math.max(1, parseFloat(tallyMatch[4]) || 1);
+          let tail = tallyMatch[5] || "";
+
+          // Check next 1-2 lines for parenthetical weight e.g. (200.00 KG) or continuation, ignoring MRP/Marginal
+          let totalLineWeightKg = 0;
+          const wtInTail = tail.match(/\((\d+(?:\.\d+)?)\s*(kg|kgs|gm|gms|g)\)/i);
+          if (wtInTail) {
+            totalLineWeightKg = /kg/i.test(wtInTail[2]) ? parseFloat(wtInTail[1]) : parseFloat(wtInTail[1]) / 1000;
+          }
+          if (i + 1 < allLines.length) {
+            const nextL = allLines[i + 1];
+            const wtNext = nextL.match(/\((\d+(?:\.\d+)?)\s*(kg|kgs|gm|gms|g)\)/i);
+            if (wtNext && !totalLineWeightKg) {
+              totalLineWeightKg = /kg/i.test(wtNext[2]) ? parseFloat(wtNext[1]) : parseFloat(wtNext[1]) / 1000;
+            }
+          }
+
+          // Extract numeric columns from tail (Rate Incl. of Tax, Rate, Disc %, Amount)
+          const cleanTail = tail.replace(/\([^)]*\)/g, " ").replace(/,/g, "");
+          const nums = (cleanTail.match(/\b\d+(?:\.\d{1,2})?\b/g) || []).map(Number).filter(n => !isNaN(n));
+          let rateInclTax = nums.length > 0 ? nums[0] : 0;
+          let discPct = 0;
+          const discMatch = cleanTail.match(/(\d+(?:\.\d{1,2})?)\s*%/);
+          if (discMatch) discPct = parseFloat(discMatch[1]) || 0;
+
+          const matchedProd = byNormName.get(normText(desc)) || products.find(p => p.name && p.name.length >= 5 && desc.toUpperCase().includes(p.name.toUpperCase()));
+          const unitWeightKg = parseUnitWeightKg(desc, qty, totalLineWeightKg);
+
+          extracted.push(recalcPdfItem({
+            matchedProductId: matchedProd ? matchedProd.id : "",
+            code: matchedProd ? (matchedProd.code || "") : "",
+            name: desc,
+            hsnCode: hsn,
+            qty,
+            rateInclTax,
+            discPct,
+            unitWeightKg
+          }));
+        }
       }
 
-      alert(`📄 PDF Purchase Bill Parsed (${pdf.numPages} page(s)):\n• ${matched} catalog item(s) matched & formatted into Purchase Entry\n• Bill No: ${billMatch ? billMatch[1] : "Auto"}\n• Supplier: ${supMatch ? supMatch[1].trim() : "Select manually"}\n\nPlease review quantities & unit costs before saving.`);
+      // Fallback: if no Tally-style numbered rows matched, scan lines for catalog items
+      if (extracted.length === 0) {
+        allLines.forEach(line => {
+          if (/mrp\/marginal|igst|cgst|sgst|round off|total|gstin|phone|address/i.test(line)) return;
+          const upper = line.toUpperCase();
+          const prod = products.find(p => p.name && p.name.length >= 5 && upper.includes(p.name.toUpperCase()));
+          if (prod) {
+            const nums = (line.replace(/,/g, "").match(/\b\d+(?:\.\d{1,2})?\b/g) || []).map(Number).filter(n => n > 0 && n < 1000000);
+            const qty = nums.find(n => Number.isInteger(n) && n >= 1 && n <= 500) || 1;
+            const rateInclTax = nums.find(n => n !== qty && n !== Number(prod.code)) || 0;
+            const unitWeightKg = parseUnitWeightKg(prod.name, qty, 0);
+            extracted.push(recalcPdfItem({
+              matchedProductId: prod.id,
+              code: prod.code || "",
+              name: prod.name,
+              hsnCode: ShalomERPCore.getProductCostMeta(prod).hsnCode || "",
+              qty,
+              rateInclTax,
+              discPct: 0,
+              unitWeightKg
+            }));
+          }
+        });
+      }
+
+      state.pdfPreview = { supplier, billNo, date: isoDate, items: extracted };
+      renderPurchasesModule();
     } catch (err) {
       alert("Could not parse PDF purchase bill: " + err.message);
-    } finally {
-      event.target.value = "";
     }
   }
 
@@ -1464,6 +1726,14 @@
     printPurchaseVoucher,
     importPurchaseFromXLS,
     importPurchaseFromPDF,
+    handlePdfFile,
+    setTransportRate,
+    updatePdfHeader,
+    updatePdfPreviewItem,
+    removePdfPreviewItem,
+    cancelPdfPreview,
+    confirmPdfPreviewToPurchase,
+    exportPdfPreviewXLSX,
     downloadPurchaseXLSTemplate,
     setDateFilter(from, to, tab) { state.dateFrom = from; state.dateTo = to; switchAdminTab(tab); },
     setFY(y) { state.fyStartYear = Number(y); state.dateFrom = ""; state.dateTo = ""; renderPnLModule(); },
