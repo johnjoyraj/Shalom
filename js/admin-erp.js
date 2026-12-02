@@ -840,120 +840,153 @@
       const buf = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
 
-      const allLines = [];
+      const pagesItems = [];
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const tc = await page.getTextContent();
-        const byY = new Map();
-        tc.items.forEach(item => {
-          const y = Math.round(item.transform[5] / 3) * 3;
-          if (!byY.has(y)) byY.set(y, []);
-          byY.get(y).push({ x: item.transform[4], str: item.str });
-        });
-        Array.from(byY.keys()).sort((a, b) => b - a).forEach(y => {
-          const lineText = byY.get(y).sort((a, b) => a.x - b.x).map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
-          if (lineText) allLines.push(lineText);
-        });
+        const items = tc.items
+          .map(it => ({
+            str: String(it.str || "").trim(),
+            x: Number(it.transform[4]) || 0,
+            y: Number(it.transform[5]) || 0
+          }))
+          .filter(it => it.str.length > 0);
+        pagesItems.push(items);
       }
 
-      const fullText = allLines.join("\n");
-      const billMatch = fullText.match(/(?:Invoice\s*No\.?|Bill\s*No\.?)\s*[:\-]?\s*([A-Z0-9\-\/]{3,30})/i);
-      const dateMatch = fullText.match(/(?:Dated|Invoice\s*Date|Date)\s*[:\-]?\s*(\d{1,2}[\-\s\/][A-Za-z]{3,9}[\-\s\/]\d{2,4}|\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
-      const supMatch = fullText.match(/(M\/s\.?\s+[A-Za-z0-9\s&.,]{3,50})/i)
-        || fullText.match(/(?:Supplier|Seller|From)\s*[:\-]\s*([A-Za-z0-9\s&.,]{3,50})/i);
+      // 1. Header Extraction from Page 1 using spatial proximity
+      const p1 = pagesItems[0] || [];
+      let supplier = "";
+      let billNo = "";
+      let isoDate = "";
 
-      let supplier = supMatch ? supMatch[1].trim() : "";
-      if (!supplier && allLines.length) {
-        const topCandidate = allLines.slice(0, 6).find(l => !/tax invoice|original|duplicate|page/i.test(l) && l.length >= 4);
-        if (topCandidate) supplier = topCandidate.slice(0, 50);
+      // Supplier: look for "M/s ..." in left column or top lines
+      const msItem = p1.find(it => /^M\/s\.?\s+/i.test(it.str));
+      if (msItem) {
+        supplier = msItem.str.trim();
+      } else {
+        const topLeft = p1.filter(it => it.x < 280 && !/tax invoice|original|duplicate|buyer/i.test(it.str)).sort((a, b) => b.y - a.y);
+        if (topLeft.length) supplier = topLeft[0].str.slice(0, 60);
       }
-      const billNo = billMatch ? billMatch[1].trim() : `PDF-${Date.now().toString().slice(-6)}`;
-      const isoDate = dateMatch ? normalizePdfDate(dateMatch[1]) : new Date().toISOString().slice(0, 10);
+
+      // Helper to find value directly below a label (PDF.js y decreases downward)
+      const findBelowLabel = (items, labelRegex, validatorRegex) => {
+        const lbl = items.find(it => labelRegex.test(it.str));
+        if (!lbl) return "";
+        const candidates = items
+          .filter(it => Math.abs(it.x - lbl.x) < 45 && (lbl.y - it.y) > 4 && (lbl.y - it.y) < 30)
+          .sort((a, b) => b.y - a.y);
+        const hit = candidates.find(c => !validatorRegex || validatorRegex.test(c.str));
+        return hit ? hit.str.trim() : "";
+      };
+
+      billNo = findBelowLabel(p1, /^Invoice\s*No\.?$/i, /[A-Z0-9\-\/]{3,}/i)
+        || findBelowLabel(p1, /^Bill\s*No\.?$/i, /[A-Z0-9\-\/]{3,}/i);
+      const rawDate = findBelowLabel(p1, /^Dated$/i, /\d/)
+        || findBelowLabel(p1, /^Invoice\s*Date$/i, /\d/);
+      isoDate = rawDate ? normalizePdfDate(rawDate) : new Date().toISOString().slice(0, 10);
+      if (!billNo) billNo = `PDF-${Date.now().toString().slice(-6)}`;
 
       const products = getProducts();
-      const byCode = new Map();
       const byNormName = new Map();
       const normText = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      products.forEach(p => {
-        if (p.code) byCode.set(String(p.code).trim().toLowerCase(), p);
-        if (p.name) byNormName.set(normText(p.name), p);
-      });
+      products.forEach(p => { if (p.name) byNormName.set(normText(p.name), p); });
 
       const extracted = [];
-      for (let i = 0; i < allLines.length; i++) {
-        const line = allLines[i];
-        const lower = line.toLowerCase();
-        if (/^(mrp\/marginal|igst|cgst|sgst|round off|total|grand total|amount chargeable|declaration|authorised|sl\s*no|description of goods|continued|page \d)/i.test(lower)) continue;
 
-        // Match Tally-style row: starts with Sl No (1..999) + Description + HSN (4-8 digits) + Qty + unit + Rate(s)
-        const tallyMatch = line.match(/^(\d{1,3})\s+(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s*(?:bag|bags|packet|packets|pkt|pkts|pcs|nos|box|boxes|bottle|bottles|btl|kg|kgs|gm|gms|ltr|l|pack|unit|units)\b(.*)$/i);
-        if (tallyMatch) {
-          let desc = tallyMatch[2].replace(/MRP\/Marginal\s*:.*$/i, "").trim();
-          const hsn = tallyMatch[3].trim();
-          const qty = Math.max(1, parseFloat(tallyMatch[4]) || 1);
-          let tail = tallyMatch[5] || "";
+      // 2. Column-aware Tally table parsing across all pages
+      for (const items of pagesItems) {
+        const descHdr = items.find(it => /Description\s*of\s*Goods/i.test(it.str) || /^Description$/i.test(it.str));
+        const hsnHdr = items.find(it => /HSN\/SAC/i.test(it.str));
+        const qtyHdr = items.find(it => /^Quantity$/i.test(it.str));
+        const inclHdr = items.find(it => /\(Incl\./i.test(it.str)) || items.find(it => /^Rate$/i.test(it.str) && qtyHdr && it.x > qtyHdr.x && it.x < qtyHdr.x + 80);
+        const rateHdrs = items.filter(it => /^Rate$/i.test(it.str)).sort((a, b) => a.x - b.x);
+        const discHdr = items.find(it => /^Disc\.?/i.test(it.str));
+        const amtHdr = items.find(it => /^Amount$/i.test(it.str));
 
-          // Check next 1-2 lines for parenthetical weight e.g. (200.00 KG) or continuation, ignoring MRP/Marginal
+        if (!descHdr || !hsnHdr || !qtyHdr) continue;
+
+        const hdrY = Math.min(descHdr.y, hsnHdr.y, qtyHdr.y) - 12;
+        const slMaxX = 43;
+        const hsnMinX = hsnHdr.x - 15;
+        const gstMinX = hsnHdr.x + 42;
+        const qtyMinX = qtyHdr.x - 18;
+        const inclMinX = (inclHdr ? inclHdr.x : (rateHdrs[0] ? rateHdrs[0].x : qtyHdr.x + 45)) - 18;
+        const exclMinX = (rateHdrs.length > 1 ? rateHdrs[1].x : inclMinX + 52) - 10;
+        const discMinX = (discHdr ? discHdr.x : exclMinX + 55) - 10;
+        const amtMinX = (amtHdr ? amtHdr.x : discMinX + 45) - 15;
+
+        // Find bottom boundary of table on this page
+        const stopItem = items.find(it =>
+          it.y < hdrY && (/^(IGST|CGST|SGST|Round Off|Amount Chargeable|continued to page)/i.test(it.str) || (amtHdr && it.x >= amtMinX && it.y < hdrY - 30 && items.some(o => Math.abs(o.y - it.y) < 12 && /^(IGST|CGST|SGST)/i.test(o.str))))
+        );
+        const igstItem = items.find(it => it.y < hdrY && /^(IGST|CGST|SGST|Round Off|Total|continued to page)/i.test(it.str));
+        const tableBottomY = igstItem ? igstItem.y + 4 : 40;
+
+        // Find serial number anchors (1, 2, 3...)
+        const slAnchors = items
+          .filter(it => it.x < slMaxX && it.y < hdrY && it.y > tableBottomY && /^\d{1,3}$/.test(it.str))
+          .sort((a, b) => b.y - a.y);
+
+        for (let idx = 0; idx < slAnchors.length; idx++) {
+          const topY = slAnchors[idx].y + 8;
+          const botY = idx + 1 < slAnchors.length ? slAnchors[idx + 1].y + 8 : tableBottomY;
+          const rowTokens = items.filter(it => it.y <= topY && it.y > botY);
+
+          // Description tokens (strip MRP / Marginal sub-lines)
+          const mrpToken = rowTokens.find(it => /^MRP\s*\/?\s*Marginal/i.test(it.str));
+          const descBotY = mrpToken ? mrpToken.y + 2 : botY;
+          const descTokens = rowTokens
+            .filter(it => it.x >= slMaxX - 2 && it.x < hsnMinX && it.y > descBotY)
+            .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
+          const desc = descTokens.map(t => t.str).join(" ").replace(/\s+/g, " ").trim();
+          if (!desc) continue;
+
+          // HSN
+          const hsnTok = rowTokens.find(it => it.x >= hsnMinX && it.x < gstMinX && /^\d{4,8}$/.test(it.str));
+          const hsnCode = hsnTok ? hsnTok.str : "";
+
+          // Quantity & parenthetical weight
+          const qtyTokens = rowTokens
+            .filter(it => it.x >= qtyMinX && it.x < inclMinX)
+            .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
+          const qtyText = qtyTokens.map(t => t.str).join(" ");
+          const qtyMatch = qtyText.match(/^(\d+(?:\.\d+)?)/);
+          const qty = qtyMatch ? Math.max(1, parseFloat(qtyMatch[1])) : 1;
+
           let totalLineWeightKg = 0;
-          const wtInTail = tail.match(/\((\d+(?:\.\d+)?)\s*(kg|kgs|gm|gms|g)\)/i);
-          if (wtInTail) {
-            totalLineWeightKg = /kg/i.test(wtInTail[2]) ? parseFloat(wtInTail[1]) : parseFloat(wtInTail[1]) / 1000;
-          }
-          if (i + 1 < allLines.length) {
-            const nextL = allLines[i + 1];
-            const wtNext = nextL.match(/\((\d+(?:\.\d+)?)\s*(kg|kgs|gm|gms|g)\)/i);
-            if (wtNext && !totalLineWeightKg) {
-              totalLineWeightKg = /kg/i.test(wtNext[2]) ? parseFloat(wtNext[1]) : parseFloat(wtNext[1]) / 1000;
-            }
+          const wtParen = qtyText.match(/\((\d+(?:\.\d+)?)\s*(kg|kgs|gm|gms|g)\)/i);
+          if (wtParen) {
+            totalLineWeightKg = /kg/i.test(wtParen[2]) ? parseFloat(wtParen[1]) : parseFloat(wtParen[1]) / 1000;
           }
 
-          // Extract numeric columns from tail (Rate Incl. of Tax, Rate, Disc %, Amount)
-          const cleanTail = tail.replace(/\([^)]*\)/g, " ").replace(/,/g, "");
-          const nums = (cleanTail.match(/\b\d+(?:\.\d{1,2})?\b/g) || []).map(Number).filter(n => !isNaN(n));
-          let rateInclTax = nums.length > 0 ? nums[0] : 0;
-          let discPct = 0;
-          const discMatch = cleanTail.match(/(\d+(?:\.\d{1,2})?)\s*%/);
-          if (discMatch) discPct = parseFloat(discMatch[1]) || 0;
+          // Rate (Incl. of Tax)
+          const inclTokens = rowTokens.filter(it => it.x >= inclMinX && it.x < exclMinX);
+          const inclNum = inclTokens.map(t => parseFloat(t.str.replace(/,/g, ""))).find(n => !isNaN(n) && n > 0);
+          const rateInclTax = inclNum || 0;
 
-          const matchedProd = byNormName.get(normText(desc)) || products.find(p => p.name && p.name.length >= 5 && desc.toUpperCase().includes(p.name.toUpperCase()));
+          // Disc. %
+          const discTokens = rowTokens.filter(it => it.x >= discMinX && it.x < amtMinX);
+          const discText = discTokens.map(t => t.str).join(" ");
+          const discMatch = discText.match(/(\d+(?:\.\d+)?)/);
+          const discPct = discMatch ? parseFloat(discMatch[1]) : 0;
+
+          const matchedProd = byNormName.get(normText(desc))
+            || products.find(p => p.name && normText(desc) === normText(p.name));
+
           const unitWeightKg = parseUnitWeightKg(desc, qty, totalLineWeightKg);
 
           extracted.push(recalcPdfItem({
             matchedProductId: matchedProd ? matchedProd.id : "",
             code: matchedProd ? (matchedProd.code || "") : "",
             name: desc,
-            hsnCode: hsn,
+            hsnCode,
             qty,
             rateInclTax,
             discPct,
             unitWeightKg
           }));
         }
-      }
-
-      // Fallback: if no Tally-style numbered rows matched, scan lines for catalog items
-      if (extracted.length === 0) {
-        allLines.forEach(line => {
-          if (/mrp\/marginal|igst|cgst|sgst|round off|total|gstin|phone|address/i.test(line)) return;
-          const upper = line.toUpperCase();
-          const prod = products.find(p => p.name && p.name.length >= 5 && upper.includes(p.name.toUpperCase()));
-          if (prod) {
-            const nums = (line.replace(/,/g, "").match(/\b\d+(?:\.\d{1,2})?\b/g) || []).map(Number).filter(n => n > 0 && n < 1000000);
-            const qty = nums.find(n => Number.isInteger(n) && n >= 1 && n <= 500) || 1;
-            const rateInclTax = nums.find(n => n !== qty && n !== Number(prod.code)) || 0;
-            const unitWeightKg = parseUnitWeightKg(prod.name, qty, 0);
-            extracted.push(recalcPdfItem({
-              matchedProductId: prod.id,
-              code: prod.code || "",
-              name: prod.name,
-              hsnCode: ShalomERPCore.getProductCostMeta(prod).hsnCode || "",
-              qty,
-              rateInclTax,
-              discPct: 0,
-              unitWeightKg
-            }));
-          }
-        });
       }
 
       state.pdfPreview = { supplier, billNo, date: isoDate, items: extracted };
