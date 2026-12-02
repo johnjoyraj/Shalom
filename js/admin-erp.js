@@ -169,9 +169,10 @@
             <h3 class="erp-card-title" style="margin:0;">🧾 Create Purchase Invoice (Stock Inward)</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <label style="font-size:0.75rem; color:#cbd5e1; display:inline-flex; align-items:center; gap:4px;">
-                <span>Transport (₹/kg):</span>
+                <span>Default Transport (₹/kg):</span>
                 <input type="number" id="purTransportRateInput" value="${state.transportRatePerKg}" min="0" step="0.5" style="width:62px; padding:4px 6px; background:#031810; color:#f4df91; border:1px solid #d4af37; border-radius:6px; font-weight:700;" oninput="ShalomAdminERP.setTransportRate(this.value)">
               </label>
+              ${state.pdfPreview ? `<button type="button" class="hero-btn" style="padding:5px 10px; font-size:0.74rem; border-color:#38bdf8; color:#7dd3fc;" onclick="ShalomAdminERP.applyTransportRateToAll()">Apply to All Rows</button>` : ''}
               <input type="file" id="purXlsFileInput" accept=".xls,.xlsx,.csv" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromXLS(event)">
               <input type="file" id="purPdfFileInput" accept=".pdf" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromPDF(event)">
               <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="const inp=document.getElementById('purXlsFileInput'); if(inp){inp.value=''; inp.click();}">📥 Import XLS</button>
@@ -376,19 +377,23 @@
 
     await ShalomERPCore.savePurchaseInvoice(purchaseRecord);
 
-    // Update stock, cost overrides & log stock movement
+    // Update stock, cost overrides, conditional MRP (>0 only) & log stock movement
     const products = getProducts();
     for (const it of items) {
-      const prod = products.find(p => p.id === it.productId);
+      const prod = products.find(p => p.id === it.productId)
+        || (it.code ? products.find(p => String(p.code || "").trim() === String(it.code).trim()) : null)
+        || products.find(p => p.name && it.name && p.name.trim().toUpperCase() === it.name.trim().toUpperCase());
+      const targetId = prod ? prod.id : it.productId;
       const prevStock = prod ? ShalomERPCore.getLiveStock(prod) : 0;
       const newStock = prevStock + it.qty;
-      await ShalomERPCore.setLiveStock(it.productId, newStock);
-      if (it.unitCost > 0) {
-        await ShalomERPCore.setProductCostOverride(it.productId, it.unitCost, it.hsnCode, it.gstRate);
+      await ShalomERPCore.setLiveStock(targetId, newStock);
+      const validMrp = Number(it.mrpRate) > 0 ? Math.round(Number(it.mrpRate) * 100) / 100 : null;
+      if (it.unitCost > 0 || validMrp !== null) {
+        await ShalomERPCore.setProductCostOverride(targetId, it.unitCost > 0 ? it.unitCost : null, it.hsnCode, it.gstRate, validMrp);
       }
       await ShalomERPCore.recordStockMovement({
         type: "PURCHASE",
-        productId: it.productId,
+        productId: targetId,
         productCode: it.code,
         productName: it.name,
         qtyDelta: it.qty,
@@ -625,17 +630,41 @@
     const discPct = Math.max(0, Math.min(100, Number(item.discPct) || 0));
     const qty = Math.max(1, Number(item.qty) || 1);
     const wt = Math.max(0, Number(item.unitWeightKg) || 0);
-    const trRate = Math.max(0, Number(state.transportRatePerKg) || 0);
+    const rowTrRate = item.transportPerKg !== undefined && item.transportPerKg !== null
+      ? Math.max(0, Number(item.transportPerKg) || 0)
+      : Math.max(0, Number(state.transportRatePerKg) || 0);
 
     const effectiveBase = discPct > 0 ? round2(rateIncl * (1 - discPct / 100)) : round2(rateIncl);
-    const transportPerUnit = round2(wt * trRate);
+    const transportPerUnit = round2(wt * rowTrRate);
     const finalUnitCost = round2(effectiveBase + transportPerUnit);
+    const taxable = round2(qty * finalUnitCost);
 
+    item.transportPerKg = rowTrRate;
     item.effectiveBaseRate = effectiveBase;
     item.transportPerUnit = transportPerUnit;
     item.finalUnitCost = finalUnitCost;
-    item.lineTotal = round2(qty * finalUnitCost);
+    item.taxable = taxable;
+    item.gst = 0;
+    item.lineTotal = taxable;
     return item;
+  }
+
+  function updatePdfPreviewDom(idx) {
+    const pv = state.pdfPreview;
+    if (!pv) return;
+    if (idx !== undefined && pv.items[idx]) {
+      const it = pv.items[idx];
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt(`pdfRowTranspU_${idx}`, `₹${Number(it.transportPerUnit).toFixed(2)}`);
+      setTxt(`pdfRowUnitCost_${idx}`, `₹${Number(it.finalUnitCost).toFixed(2)}`);
+      setTxt(`pdfRowTaxable_${idx}`, `₹${Number(it.taxable).toFixed(2)}`);
+      setTxt(`pdfRowTotal_${idx}`, `₹${Number(it.lineTotal).toFixed(2)}`);
+      const hint = document.getElementById(`pdfRowMrpHint_${idx}`);
+      if (hint) hint.style.display = Number(it.mrpRate) > 0 ? "none" : "block";
+    }
+    const grandTotal = pv.items.reduce((s, it) => s + (Number(it.lineTotal) || 0), 0);
+    const gtEl = document.getElementById("pdfPreviewGrandTotal");
+    if (gtEl) gtEl.textContent = `Converted Purchase Total: ${fmt(grandTotal)} (GST: ₹0.00)`;
   }
 
   function renderPdfPreviewBox() {
@@ -648,23 +677,30 @@
     const rowsHtml = pv.items.map((it, idx) => {
       const missingWt = !(Number(it.unitWeightKg) > 0);
       const rowStyle = missingWt ? "background:rgba(245,158,11,0.22); border-left:4px solid #f59e0b;" : "";
+      const mrpZero = !(Number(it.mrpRate) > 0);
       return `
         <tr style="${rowStyle}">
           <td>${idx + 1}</td>
-          <td><input type="text" value="${esc(it.code)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'code',this.value)" style="width:88px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
-          <td><input type="text" value="${esc(it.name)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'name',this.value)" style="min-width:170px;width:100%;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
-          <td><input type="text" value="${esc(it.hsnCode)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'hsnCode',this.value)" style="width:74px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
-          <td><input type="number" min="1" value="${it.qty}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'qty',this.value)" style="width:58px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
-          <td><input type="number" step="0.01" min="0" value="${it.rateInclTax}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'rateInclTax',this.value)" style="width:74px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
-          <td><input type="number" step="0.01" min="0" max="100" value="${it.discPct}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'discPct',this.value)" style="width:56px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="text" value="${esc(it.code)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'code',this.value)" style="width:84px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="text" value="${esc(it.name)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'name',this.value)" style="min-width:165px;width:100%;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="text" value="${esc(it.hsnCode)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'hsnCode',this.value)" style="width:72px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="number" min="1" value="${it.qty}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'qty',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'qty',this.value)" style="width:54px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="number" step="0.01" min="0" value="${it.rateInclTax}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'rateInclTax',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'rateInclTax',this.value)" style="width:70px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="number" step="0.01" min="0" max="100" value="${it.discPct}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'discPct',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'discPct',this.value)" style="width:54px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
           <td>
-            <input type="number" step="0.001" min="0" value="${it.unitWeightKg}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'unitWeightKg',this.value)" style="width:68px;padding:3px 5px;background:${missingWt ? '#78350f' : '#031810'};color:#fff;border:1px solid ${missingWt ? '#fbbf24' : '#3d6052'};border-radius:4px;font-size:0.78rem;font-weight:700;">
+            <input type="number" step="0.001" min="0" value="${it.unitWeightKg}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'unitWeightKg',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'unitWeightKg',this.value)" style="width:62px;padding:3px 5px;background:${missingWt ? '#78350f' : '#031810'};color:#fff;border:1px solid ${missingWt ? '#fbbf24' : '#3d6052'};border-radius:4px;font-size:0.78rem;font-weight:700;">
             ${missingWt ? '<div style="font-size:0.68rem;color:#fde68a;">Enter kg</div>' : ''}
           </td>
-          <td style="font-size:0.8rem;color:#7dd3fc;">₹${Number(it.transportPerUnit).toFixed(2)}</td>
-          <td style="font-size:0.84rem;font-weight:800;color:#34d399;">₹${Number(it.finalUnitCost).toFixed(2)}</td>
+          <td><input type="number" step="0.5" min="0" value="${it.transportPerKg}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'transportPerKg',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'transportPerKg',this.value)" style="width:62px;padding:3px 5px;background:#031810;color:#f4df91;border:1px solid #d4af37;border-radius:4px;font-size:0.78rem;font-weight:700;"></td>
+          <td id="pdfRowTranspU_${idx}" style="font-size:0.78rem;color:#7dd3fc;">₹${Number(it.transportPerUnit).toFixed(2)}</td>
+          <td id="pdfRowUnitCost_${idx}" style="font-size:0.84rem;font-weight:800;color:#34d399;">₹${Number(it.finalUnitCost).toFixed(2)}</td>
+          <td>
+            <input type="number" step="0.01" min="0" value="${Number(it.mrpRate || 0)}" title="${mrpZero ? 'Will not overwrite existing Master MRP' : 'Updates Master MRP on Confirm'}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'mrpRate',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'mrpRate',this.value)" style="width:70px;padding:3px 5px;background:#031810;color:${mrpZero ? '#94a3b8' : '#fde68a'};border:1px solid ${mrpZero ? '#334155' : '#d4af37'};border-radius:4px;font-size:0.78rem;font-weight:700;">
+            <div id="pdfRowMrpHint_${idx}" title="Will not overwrite existing Master MRP" style="display:${mrpZero ? 'block' : 'none'};font-size:0.65rem;color:#94a3b8;">Keep DB</div>
+          </td>
+          <td id="pdfRowTaxable_${idx}" style="font-size:0.78rem;">₹${Number(it.taxable).toFixed(2)}</td>
           <td style="font-size:0.78rem;color:#94a3b8;">0%</td>
-          <td style="font-weight:700;">₹${Number(it.lineTotal).toFixed(2)}</td>
+          <td id="pdfRowTotal_${idx}" style="font-weight:700;">₹${Number(it.lineTotal).toFixed(2)}</td>
           <td><button type="button" class="hero-btn" style="padding:2px 6px;color:#f87171;" onclick="ShalomAdminERP.removePdfPreviewItem(${idx})">✕</button></td>
         </tr>`;
     }).join("");
@@ -674,9 +710,12 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <div>
             <h4 style="margin:0;color:#7dd3fc;font-size:0.96rem;">📄 PDF Invoice Preview &amp; Weight-Based Conversion (${pv.items.length} items)</h4>
-            <div style="font-size:0.76rem;color:#cbd5e1;">Tax &amp; Transport (₹${state.transportRatePerKg}/kg) are folded into Final Unit Cost; GST is set to 0%.</div>
+            <div style="font-size:0.76rem;color:#cbd5e1;">Tax &amp; per-row Transport/kg are folded into Unit Cost; GST is set to 0%. MRP/Rate &gt; 0 updates Inventory Master; 0 keeps existing DB MRP.</div>
           </div>
-          ${missingWtCount > 0 ? `<span style="background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.76rem;font-weight:700;">⚠️ ${missingWtCount} row(s) missing weight — highlighted in yellow</span>` : ''}
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="hero-btn" style="padding:4px 10px;font-size:0.74rem;border-color:#38bdf8;color:#7dd3fc;" onclick="ShalomAdminERP.applyTransportRateToAll()">⚡ Apply ₹${state.transportRatePerKg}/kg to All Rows</button>
+            ${missingWtCount > 0 ? `<span style="background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.76rem;font-weight:700;">⚠️ ${missingWtCount} row(s) missing weight — highlighted in yellow</span>` : ''}
+          </div>
         </div>
 
         <div class="erp-form-grid" style="margin-bottom:10px;">
@@ -685,17 +724,17 @@
           <div><label class="erp-label">Date (YYYY-MM-DD)</label><input type="date" class="erp-input" value="${esc(pv.date)}" onchange="ShalomAdminERP.updatePdfHeader('date',this.value)"></div>
         </div>
 
-        <div style="overflow-x:auto;max-height:360px;">
+        <div style="overflow-x:auto;max-height:380px;">
           <table class="erp-table" style="font-size:0.78rem;">
             <thead>
-              <tr><th>#</th><th>Code</th><th>Item Name</th><th>HSN</th><th>Qty</th><th>Rate (Incl.)</th><th>Disc %</th><th>Wt (kg)</th><th>Transp/u</th><th>Final Cost</th><th>GST</th><th>Total</th><th></th></tr>
+              <tr><th>#</th><th>Code</th><th>Item</th><th>HSN</th><th>Qty</th><th>Rate (Incl.)</th><th>Disc %</th><th>Wt (kg)</th><th>Transport / kg</th><th>Transp/u</th><th>Unit Cost</th><th>MRP/Rate</th><th>Taxable</th><th>GST</th><th>Total</th><th></th></tr>
             </thead>
-            <tbody>${rowsHtml || '<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:16px;">No items extracted.</td></tr>'}</tbody>
+            <tbody>${rowsHtml || '<tr><td colspan="16" style="text-align:center;color:#94a3b8;padding:16px;">No items extracted.</td></tr>'}</tbody>
           </table>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
-          <strong style="color:var(--gold-light);font-size:1rem;">Converted Purchase Total: ${fmt(grandPreviewTotal)} (GST: ₹0.00)</strong>
+          <strong id="pdfPreviewGrandTotal" style="color:var(--gold-light);font-size:1rem;">Converted Purchase Total: ${fmt(grandPreviewTotal)} (GST: ₹0.00)</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.confirmPdfPreviewToPurchase()">✅ Confirm &amp; Add to Purchase</button>
             <button type="button" class="hero-btn" onclick="ShalomAdminERP.exportPdfPreviewXLSX()">⬇️ Export CSV / XLSX</button>
@@ -708,7 +747,10 @@
   function setTransportRate(val) {
     state.transportRatePerKg = Math.max(0, Number(val) || 0);
     if (state.pdfPreview && Array.isArray(state.pdfPreview.items)) {
-      state.pdfPreview.items.forEach(recalcPdfItem);
+      state.pdfPreview.items.forEach(it => {
+        it.transportPerKg = state.transportRatePerKg;
+        recalcPdfItem(it);
+      });
       renderPurchasesModule();
       const inp = document.getElementById("purTransportRateInput");
       if (inp) {
@@ -720,17 +762,30 @@
     }
   }
 
+  function applyTransportRateToAll() {
+    const inp = document.getElementById("purTransportRateInput");
+    if (inp) state.transportRatePerKg = Math.max(0, Number(inp.value) || 0);
+    if (state.pdfPreview && Array.isArray(state.pdfPreview.items)) {
+      state.pdfPreview.items.forEach(it => {
+        it.transportPerKg = state.transportRatePerKg;
+        recalcPdfItem(it);
+      });
+      renderPurchasesModule();
+    }
+  }
+
   function updatePdfHeader(field, val) {
     if (state.pdfPreview) state.pdfPreview[field] = String(val || "").trim();
   }
 
-  function updatePdfPreviewItem(idx, field, val) {
+  function updatePdfPreviewItem(idx, field, val, inPlace = false) {
     if (!state.pdfPreview || !state.pdfPreview.items[idx]) return;
     const it = state.pdfPreview.items[idx];
     if (field === "code" || field === "name" || field === "hsnCode") it[field] = String(val || "").trim();
-    else it[field] = Number(val) || 0;
+    else it[field] = Math.max(0, Number(val) || 0);
     recalcPdfItem(it);
-    renderPurchasesModule();
+    if (inPlace) updatePdfPreviewDom(idx);
+    else renderPurchasesModule();
   }
 
   function removePdfPreviewItem(idx) {
@@ -755,6 +810,8 @@
         name: it.name,
         qty: Math.max(1, Number(it.qty) || 1),
         unitCost: it.finalUnitCost,
+        mrpRate: Number(it.mrpRate) || 0,
+        transportPerKg: Number(it.transportPerKg) || 0,
         gstRate: 0,
         hsnCode: it.hsnCode || "",
         taxInclusive: false
@@ -785,13 +842,17 @@
   function exportPdfPreviewXLSX() {
     const pv = state.pdfPreview;
     if (!pv || !pv.items.length) return;
-    const headers = ["Item Code", "Item Name", "Qty", "Unit Cost", "GST %", "HSN Code", "Supplier", "Bill No", "Date"];
+    const headers = ["Item Code", "Item Name", "Qty", "Transport / kg", "Unit Cost", "MRP/Rate", "Taxable", "GST %", "Total", "HSN Code", "Supplier", "Bill No", "Date"];
     const rows = pv.items.map(it => [
       it.code || "",
       it.name,
       it.qty,
+      it.transportPerKg,
       it.finalUnitCost,
+      Number(it.mrpRate) || 0,
+      it.taxable,
       0,
+      it.lineTotal,
       it.hsnCode || "",
       pv.supplier || "",
       pv.billNo || "",
@@ -940,12 +1001,18 @@
           const botY = idx + 1 < slAnchors.length ? slAnchors[idx + 1].y + 8 : tableBottomY;
           const rowTokens = items.filter(it => it.y <= topY && it.y > botY);
 
+          // Extract MRP from full description block BEFORE stripping MRP / Marginal sub-lines
+          const allDescTokens = rowTokens
+            .filter(it => it.x >= slMaxX - 2 && it.x < hsnMinX)
+            .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
+          const rawDescBlock = allDescTokens.map(t => t.str).join(" ").replace(/\s+/g, " ").trim();
+          const mrpMatch = rawDescBlock.match(/MRP[\s\/]*(?:Marginal)?\s*:?\s*([0-9,]+(?:\.[0-9]+)?)/i);
+          const mrpRate = mrpMatch ? round2(parseFloat(mrpMatch[1].replace(/,/g, "")) || 0) : 0;
+
           // Description tokens (strip MRP / Marginal sub-lines)
           const mrpToken = rowTokens.find(it => /^MRP\s*\/?\s*Marginal/i.test(it.str));
           const descBotY = mrpToken ? mrpToken.y + 2 : botY;
-          const descTokens = rowTokens
-            .filter(it => it.x >= slMaxX - 2 && it.x < hsnMinX && it.y > descBotY)
-            .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
+          const descTokens = allDescTokens.filter(it => it.y > descBotY);
           const desc = descTokens.map(t => t.str).join(" ").replace(/\s+/g, " ").trim();
           if (!desc) continue;
 
@@ -991,7 +1058,9 @@
             qty,
             rateInclTax,
             discPct,
-            unitWeightKg
+            unitWeightKg,
+            transportPerKg: state.transportRatePerKg,
+            mrpRate
           }));
         }
       }
@@ -1768,6 +1837,7 @@
     importPurchaseFromPDF,
     handlePdfFile,
     setTransportRate,
+    applyTransportRateToAll,
     updatePdfHeader,
     updatePdfPreviewItem,
     removePdfPreviewItem,

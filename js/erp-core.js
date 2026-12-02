@@ -296,20 +296,46 @@
     return safeReadJSON(KEYS.COST_OVERRIDES, {});
   }
 
-  async function setProductCostOverride(productId, purchasePrice, hsnCode = null, gstRate = null) {
+  async function setProductCostOverride(productId, purchasePrice, hsnCode = null, gstRate = null, mrpRate = null) {
     const overrides = getCostOverrides();
+    const prev = overrides[productId] || {};
+    const validMrp = mrpRate !== null && mrpRate !== undefined && mrpRate !== "" && Number(mrpRate) > 0
+      ? Math.round(Number(mrpRate) * 100) / 100
+      : null;
+
     overrides[productId] = {
-      ...(overrides[productId] || {}),
+      ...prev,
       productId,
-      purchasePrice: purchasePrice !== null && purchasePrice !== "" ? Number(purchasePrice) : null,
-      hsnCode: hsnCode !== null ? String(hsnCode).trim() : (overrides[productId]?.hsnCode || ""),
-      gstRate: gstRate !== null && gstRate !== "" ? Number(gstRate) : (overrides[productId]?.gstRate ?? null),
+      purchasePrice: purchasePrice !== null && purchasePrice !== "" ? Number(purchasePrice) : (prev.purchasePrice ?? null),
+      hsnCode: hsnCode !== null ? String(hsnCode).trim() : (prev.hsnCode || ""),
+      gstRate: gstRate !== null && gstRate !== "" ? Number(gstRate) : (prev.gstRate ?? null),
       updatedAt: new Date().toISOString()
     };
+    // Strictly ignore 0/null/blank MRP so existing Master MRP is never overwritten
+    if (validMrp !== null) {
+      overrides[productId].mrpRate = validMrp;
+      if (typeof SHALOM_PRODUCTS !== "undefined" && Array.isArray(SHALOM_PRODUCTS)) {
+        const prod = SHALOM_PRODUCTS.find(p => p.id === productId);
+        if (prod) prod.mrp = validMrp;
+      }
+    }
+
     safeWriteJSON(KEYS.COST_OVERRIDES, overrides);
     await firebasePut("cost_overrides", productId, overrides[productId]);
     return overrides[productId];
   }
+
+  function applySavedMrpOverrides() {
+    if (typeof SHALOM_PRODUCTS === "undefined" || !Array.isArray(SHALOM_PRODUCTS)) return;
+    const overrides = getCostOverrides();
+    SHALOM_PRODUCTS.forEach(p => {
+      const ov = overrides[p.id];
+      if (ov && Number(ov.mrpRate) > 0) {
+        p.mrp = Number(ov.mrpRate);
+      }
+    });
+  }
+  applySavedMrpOverrides();
 
   function getProductCostMeta(product) {
     const overrides = getCostOverrides();
@@ -452,6 +478,7 @@
     syncCashDifferencesFromCloud,
     getCostOverrides,
     setProductCostOverride,
+    applySavedMrpOverrides,
     getProductCostMeta,
     calculateGSTBreakdown,
     getFinancialYearRange,
