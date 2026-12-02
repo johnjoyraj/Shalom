@@ -698,8 +698,88 @@
   }
 
   // =========================================================================
-  // 9. POS STAFF CHECKLIST & REMINDERS MODAL (FOR billing.html)
+  // 9. HINDI TRANSLATIONS & LANGUAGE TOGGLE + POS STAFF MODAL (billing.html)
   // =========================================================================
+  const OPS_LANG_KEY = "shalom_ops_lang_v1";
+
+  function getOpsLang() {
+    try {
+      const v = localStorage.getItem(OPS_LANG_KEY);
+      return v === "hi" ? "hi" : "en";
+    } catch (e) {
+      return "en";
+    }
+  }
+
+  function setOpsLang(lang) {
+    try {
+      localStorage.setItem(OPS_LANG_KEY, lang === "hi" ? "hi" : "en");
+    } catch (e) {}
+    renderStaffOpsModal();
+  }
+
+  const HI_TEXT = {
+    hoursWeekdays: "सोम–शनि: सुबह 10:00 – रात 8:30 (लगातार, कोई दोपहर अवकाश नहीं)",
+    days: {
+      Sunday: "रविवार", Monday: "सोमवार", Tuesday: "मंगलवार", Wednesday: "बुधवार",
+      Thursday: "गुरुवार", Friday: "शुक्रवार", Saturday: "शनिवार"
+    },
+    modalTitle: "📋 दैनिक स्टोर कार्य और शिफ्ट रिमाइंडर",
+    rosterLabel: "रोस्टर",
+    openLabel: "खोलना",
+    stockLabel: "स्टॉक",
+    closeLabel: "बंद करना",
+    dueTitle: "⏰ अभी देय रिमाइंडर",
+    doneBtn: "✓ पूर्ण",
+    snoozeBtn: "15 मिनट",
+    staffLabel: "कर्मचारी",
+    progressLabel: "आज की प्रगति",
+    secOpening: "🌅 दुकान खोलने की चेकलिस्ट (सुबह 10:00 से पहले)",
+    secDuring: "🛒 शिफ्ट के दौरान चेकलिस्ट (सुबह 10:00 – रात 8:30)",
+    secClosing: "🌙 दुकान बंद करने और कैश हैंडओवर चेकलिस्ट (रात 8:30)",
+    handoverTitle: "💵 त्वरित शिफ्ट कैश हैंडओवर लॉग",
+    phFloat: "ओपनिंग फ्लोट ₹",
+    phExpected: "अपेक्षित कैश ₹",
+    phCounted: "गिना गया कैश ₹",
+    phUpi: "UPI कुल ₹",
+    phNotes: "नोट्स / अधूरे कार्य का कारण...",
+    saveBtn: "हैंडओवर सहेजें और सबमिट करें",
+    savedAlert: "✅ शिफ्ट चेकलिस्ट और कैश हैंडओवर सहेजा गया!",
+    checklist: {
+      "open-1": "समय पर दुकान खोलें (सुबह 10:00); लाइट, सफाई और डिस्प्ले तैयार करें",
+      "open-2": "बिलिंग फोन/कंप्यूटर, इंटरनेट, प्रिंटर और बारकोड स्कैनर जांचें",
+      "open-3": "ओपनिंग कैश फ्लोट की पुष्टि करें और दर्ज करें",
+      "open-4": "लंबित व्हाट्सएप/ऑनलाइन ऑर्डर और ग्राहक वादों की समीक्षा करें",
+      "open-5": "जरूरी ताजा उत्पाद (नेंद्रन केला, कप्पा, नारियल, छोटे प्याज) और स्टॉक-आउट जांचें",
+      "open-6": "सुनिश्चित करें कि एक्सपायर/क्षतिग्रस्त उत्पाद बिक्री के लिए न रखे हों",
+      "open-7": "उपलब्धता का वादा करने से पहले किसी भी समस्या की सूचना मालिक को दें",
+      "shift-1": "हर बिक्री को स्वीकृत POS ऐप के माध्यम से बिल करें (बिना बिल कोई बिक्री नहीं)",
+      "shift-2": "बिल फाइनल करने से पहले आइटम, यूनिट, मात्रा और कीमत विनम्रता से कन्फर्म करें",
+      "shift-3": "जहां उपलब्ध हो बारकोड स्कैनिंग का उपयोग करें और सही वेरिएंट जांचें",
+      "shift-4": "ग्राहक क्षेत्र और शेल्फ को साफ-सुथरा और व्यवस्थित रखें",
+      "shift-5": "ग्राहक शिकायतें दर्ज करें और अनसुलझे मामले मालिक को भेजें",
+      "shift-6": "प्राप्त माल, क्षतिग्रस्त सामान और स्टॉक अंतर दर्ज करें",
+      "close-1": "शिफ्ट कैश गिनती और भुगतान माध्यम (कैश/UPI) मिलान पूरा करें",
+      "close-2": "मालिक को कैश सौंपें और पावती दर्ज करें",
+      "close-3": "लंबित ऑर्डर, रिजर्वेशन और ग्राहक कॉलबैक की समीक्षा करें",
+      "close-4": "निर्धारित दैनिक स्टॉक / एक्सपायरी जांच पूरी करें",
+      "close-5": "क्षतिग्रस्त, एक्सपायर, वापस या बर्बाद उत्पाद दर्ज करें",
+      "close-6": "चेकलिस्ट सबमिट करें और किसी भी अधूरे कार्य का कारण लिखें",
+      "close-7": "दुकान के शटर, कैश ड्रॉअर और डिवाइस सुरक्षित करें (रात 8:30)"
+    },
+    reminders: {
+      "rem-opening": { title: "दुकान खोलने की चेकलिस्ट और फ्लोट जांच", desc: "सुबह 10:00 बजे तक दुकान खोलें, स्कैनर/प्रिंटर, ओपनिंग फ्लोट और जरूरी स्टॉक जांचें।" },
+      "rem-fresh-stock": { title: "ताजा/नाशवान और मुख्य स्टॉक गिनती", desc: "नेंद्रन केला, कप्पा, नारियल, छोटे प्याज और मछली गिनें; वादे से पहले स्टॉक-आउट बताएं।" },
+      "rem-midday-orders": { title: "दोपहर के लंबित ऑर्डर और एक्सपायरी जांच", desc: "लंबित व्हाट्सएप/ऑनलाइन ऑर्डर देखें और FEFO शेल्फ क्रम की जांच करें।" },
+      "rem-pre-close": { title: "बंद करने से पहले स्टॉक और एक्सपायरी समेटना", desc: "क्षतिग्रस्त/एक्सपायर आइटम और दैनिक साइकिल-काउंट दर्ज करें।" },
+      "rem-closing-cash": { title: "क्लोजिंग चेकलिस्ट और कैश हैंडओवर मिलान", desc: "नकद गिनें, UPI मिलान जांचें, मालिक को हैंडओवर दें और दुकान सुरक्षित करें।" },
+      "rem-escalation": { title: "दैनिक अधूरे कार्य एस्केलेशन", desc: "अधूरी चेकलिस्ट, कैश अंतर और अनसुलझी ग्राहक शिकायतों की समीक्षा करें।" },
+      "rem-weekly-cycle": { title: "साप्ताहिक साइकिल काउंट और खरीद योजना", desc: "जरूरी उत्पादों के कम-स्टॉक सुझाव, सप्लायर ऑर्डर और ट्रेन भाड़ा जांचें।" },
+      "rem-weekly-expiry": { title: "साप्ताहिक एक्सपायरी समीक्षा और ग्राहक-सेवा प्रशिक्षण", desc: "30/14/7/2-दिन नजदीकी एक्सपायरी बैच जांचें और 15 मिनट स्टाफ प्रशिक्षण करें।" },
+      "rem-monthly-review": { title: "मासिक व्यवसाय प्रदर्शन और KPI समीक्षा", desc: "मासिक बिक्री, ग्रॉस मार्जिन, किराया/वेतन/परिवहन खर्च और सप्लायर बकाया देखें।" }
+    }
+  };
+
   function openStaffOpsModal() {
     let modal = document.getElementById("shalomStaffOpsModal");
     if (!modal) {
@@ -731,12 +811,17 @@
   function renderStaffOpsModal() {
     const modal = document.getElementById("shalomStaffOpsModal");
     if (!modal) return;
+    const lang = getOpsLang();
+    const isHi = lang === "hi";
     const today = todayISO();
     const day = getDayChecklists(today);
     const stats = getChecklistStats(today);
     const roster = getTodayRoster();
     const due = getDueReminders();
     const staffName = getCurrentStaffName();
+
+    const dayLabel = isHi ? (HI_TEXT.days[roster.dayName] || roster.dayName) : roster.dayName;
+    const hoursLabel = isHi ? HI_TEXT.hoursWeekdays : STORE_HOURS.weekdays;
 
     const renderGroup = (key, title) => {
       const items = CHECKLIST_TEMPLATES[key];
@@ -745,10 +830,11 @@
           <div style="font-weight:700;color:#f4df91;font-size:0.86rem;margin-bottom:8px;">${title} (${stats.sectionStats[key].done}/${stats.sectionStats[key].total})</div>
           ${items.map(item => {
             const st = day.items[item.id] || {};
+            const labelText = isHi ? (HI_TEXT.checklist[item.id] || item.text) : item.text;
             return `
               <label style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-size:0.82rem;color:${st.done ? "#86efac" : "#e2e8f0"};cursor:pointer;">
                 <input type="checkbox" ${st.done ? "checked" : ""} onchange="ShalomOps.toggleFromPOS('${item.id}', this.checked)" style="margin-top:3px;accent-color:#10b981;">
-                <span>${esc(item.text)}${st.done && st.by ? ` <small style="color:#94a3b8;">(✓ ${esc(st.by)})</small>` : ""}</span>
+                <span>${esc(labelText)}${st.done && st.by ? ` <small style="color:#94a3b8;">(✓ ${esc(st.by)})</small>` : ""}</span>
               </label>`;
           }).join("")}
         </div>`;
@@ -756,50 +842,56 @@
 
     modal.innerHTML = `
       <div style="background:#072219;border:1.5px solid #d4af37;border-radius:14px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;padding:20px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(212,175,55,0.25);padding-bottom:12px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid rgba(212,175,55,0.25);padding-bottom:12px;margin-bottom:14px;">
           <div>
-            <h3 style="margin:0;color:#f4df91;font-size:1.1rem;">📋 Daily Store Tasks &amp; Shift Reminders (${esc(today)})</h3>
+            <h3 style="margin:0;color:#f4df91;font-size:1.1rem;">${isHi ? HI_TEXT.modalTitle : "📋 Daily Store Tasks &amp; Shift Reminders"} (${esc(today)})</h3>
             <div style="font-size:0.78rem;color:#9bb2a7;margin-top:3px;">
-              ${esc(STORE_HOURS.weekdays)} • Roster (${esc(roster.dayName)}): Open: <b>${esc(roster.opening)}</b> | Stock: <b>${esc(roster.stockCheck)}</b> | Close: <b>${esc(roster.closing)}</b>
+              ${esc(hoursLabel)} • ${isHi ? HI_TEXT.rosterLabel : "Roster"} (${esc(dayLabel)}): ${isHi ? HI_TEXT.openLabel : "Open"}: <b>${esc(roster.opening)}</b> | ${isHi ? HI_TEXT.stockLabel : "Stock"}: <b>${esc(roster.stockCheck)}</b> | ${isHi ? HI_TEXT.closeLabel : "Close"}: <b>${esc(roster.closing)}</b>
             </div>
           </div>
-          <button onclick="ShalomOps.closeStaffOpsModal()" style="background:none;border:1px solid rgba(255,255,255,0.2);color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:1.1rem;">&times;</button>
+          <div style="display:flex;align-items:center;gap:6px;shrink:0;">
+            <button onclick="ShalomOps.setOpsLang('en')" style="background:${!isHi ? "#d4af37" : "rgba(255,255,255,0.08)"};color:${!isHi ? "#02120b" : "#fff"};border:1px solid rgba(212,175,55,0.4);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:0.75rem;font-weight:700;">EN</button>
+            <button onclick="ShalomOps.setOpsLang('hi')" style="background:${isHi ? "#d4af37" : "rgba(255,255,255,0.08)"};color:${isHi ? "#02120b" : "#fff"};border:1px solid rgba(212,175,55,0.4);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:0.75rem;font-weight:700;">हिंदी</button>
+            <button onclick="ShalomOps.closeStaffOpsModal()" style="background:none;border:1px solid rgba(255,255,255,0.2);color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:1.1rem;">&times;</button>
+          </div>
         </div>
 
         ${due.length ? `
           <div style="background:rgba(245,158,11,0.16);border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:14px;">
-            <div style="font-weight:700;color:#fcd34d;font-size:0.84rem;margin-bottom:6px;">⏰ Due Reminders Now (${due.length})</div>
-            ${due.map(r => `
+            <div style="font-weight:700;color:#fcd34d;font-size:0.84rem;margin-bottom:6px;">${isHi ? HI_TEXT.dueTitle : "⏰ Due Reminders Now"} (${due.length})</div>
+            ${due.map(r => {
+              const rTitle = isHi && HI_TEXT.reminders[r.id] ? HI_TEXT.reminders[r.id].title : r.title;
+              return `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:0.8rem;border-top:1px dashed rgba(245,158,11,0.25);">
-                <span><b>${esc(r.time)}</b> — ${esc(r.title)} <span style="color:#cbd5e1;">(${esc(r.owner)})</span></span>
+                <span><b>${esc(r.time)}</b> — ${esc(rTitle)} <span style="color:#cbd5e1;">(${esc(r.owner)})</span></span>
                 <span style="display:flex;gap:6px;">
-                  <button onclick="ShalomOps.markReminderDonePOS('${r.id}')" style="background:#10b981;color:#02120b;border:none;border-radius:6px;padding:3px 8px;font-weight:700;cursor:pointer;font-size:0.75rem;">✓ Done</button>
-                  <button onclick="ShalomOps.snoozeReminderPOS('${r.id}')" style="background:#334155;color:#fff;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:0.75rem;">15m</button>
+                  <button onclick="ShalomOps.markReminderDonePOS('${r.id}')" style="background:#10b981;color:#02120b;border:none;border-radius:6px;padding:3px 8px;font-weight:700;cursor:pointer;font-size:0.75rem;">${isHi ? HI_TEXT.doneBtn : "✓ Done"}</button>
+                  <button onclick="ShalomOps.snoozeReminderPOS('${r.id}')" style="background:#334155;color:#fff;border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:0.75rem;">${isHi ? HI_TEXT.snoozeBtn : "15m"}</button>
                 </span>
-              </div>
-            `).join("")}
+              </div>`;
+            }).join("")}
           </div>` : ""}
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:0.82rem;">
-          <span>Staff: <strong style="color:#34d399;">${esc(staffName)}</strong></span>
-          <span>Today's Progress: <strong style="color:#f4df91;">${stats.completed}/${stats.total} (${stats.pct}%)</strong></span>
+          <span>${isHi ? HI_TEXT.staffLabel : "Staff"}: <strong style="color:#34d399;">${esc(staffName)}</strong></span>
+          <span>${isHi ? HI_TEXT.progressLabel : "Today's Progress"}: <strong style="color:#f4df91;">${stats.completed}/${stats.total} (${stats.pct}%)</strong></span>
         </div>
 
-        ${renderGroup("opening", "🌅 Opening Checklist (Before 10:00 AM)")}
-        ${renderGroup("during", "🛒 During-Shift Checklist (10:00 AM – 8:30 PM)")}
-        ${renderGroup("closing", "🌙 Closing & Cash Handover Checklist (8:30 PM)")}
+        ${renderGroup("opening", isHi ? HI_TEXT.secOpening : "🌅 Opening Checklist (Before 10:00 AM)")}
+        ${renderGroup("during", isHi ? HI_TEXT.secDuring : "🛒 During-Shift Checklist (10:00 AM – 8:30 PM)")}
+        ${renderGroup("closing", isHi ? HI_TEXT.secClosing : "🌙 Closing & Cash Handover Checklist (8:30 PM)")}
 
         <div style="background:rgba(0,0,0,0.28);border:1px solid rgba(212,175,55,0.22);border-radius:10px;padding:12px;">
-          <div style="font-weight:700;color:#f4df91;font-size:0.84rem;margin-bottom:6px;">💵 Quick Shift Cash Handover Log</div>
+          <div style="font-weight:700;color:#f4df91;font-size:0.84rem;margin-bottom:6px;">${isHi ? HI_TEXT.handoverTitle : "💵 Quick Shift Cash Handover Log"}</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;">
-            <input id="posHndFloat" type="number" placeholder="Opening Float ₹" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
-            <input id="posHndExpected" type="number" placeholder="Expected Cash ₹" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
-            <input id="posHndCounted" type="number" placeholder="Counted Cash ₹" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
-            <input id="posHndUpi" type="number" placeholder="UPI Total ₹" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
+            <input id="posHndFloat" type="number" placeholder="${isHi ? HI_TEXT.phFloat : "Opening Float ₹"}" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
+            <input id="posHndExpected" type="number" placeholder="${isHi ? HI_TEXT.phExpected : "Expected Cash ₹"}" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
+            <input id="posHndCounted" type="number" placeholder="${isHi ? HI_TEXT.phCounted : "Counted Cash ₹"}" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
+            <input id="posHndUpi" type="number" placeholder="${isHi ? HI_TEXT.phUpi : "UPI Total ₹"}" style="padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="posHndNotes" type="text" placeholder="Notes / incomplete task reason..." value="${esc(day.escalationNote || "")}" style="flex:1;min-width:180px;padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
-            <button onclick="ShalomOps.submitHandoverFromPOS()" style="background:#d4af37;color:#02120b;border:none;border-radius:6px;padding:7px 14px;font-weight:800;cursor:pointer;font-size:0.8rem;">Save Handover &amp; Submit</button>
+            <input id="posHndNotes" type="text" placeholder="${isHi ? HI_TEXT.phNotes : "Notes / incomplete task reason..."}" value="${esc(day.escalationNote || "")}" style="flex:1;min-width:180px;padding:7px;border-radius:6px;border:1px solid #334155;background:#02120b;color:#fff;font-size:0.8rem;">
+            <button onclick="ShalomOps.submitHandoverFromPOS()" style="background:#d4af37;color:#02120b;border:none;border-radius:6px;padding:7px 14px;font-weight:800;cursor:pointer;font-size:0.8rem;">${isHi ? HI_TEXT.saveBtn : "Save Handover &amp; Submit"}</button>
           </div>
         </div>
       </div>`;
@@ -807,6 +899,9 @@
 
   global.ShalomOps = {
     STORE_HOURS,
+    HI_TEXT,
+    getOpsLang,
+    setOpsLang,
     CHECKLIST_TEMPLATES,
     getRoster,
     saveRoster,

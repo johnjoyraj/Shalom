@@ -46,6 +46,8 @@
     }).length;
     const handovers = ShalomOps.getCashHandovers();
     const pendingAck = handovers.filter(h => !h.ownerAck).length;
+    const isHi = ShalomOps.getOpsLang && ShalomOps.getOpsLang() === "hi";
+    const HI = ShalomOps.HI_TEXT || {};
 
     const tabBtn = (id, label) => `
       <button class="hero-btn ${activeSubTab === id ? "primary" : ""}" style="padding:7px 12px;font-size:0.8rem;" onclick="ShalomOpsDashboard.render('${id}')">${label}</button>`;
@@ -54,12 +56,14 @@
       <div class="erp-card" style="margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
           <div>
-            <h3 class="erp-card-title" style="margin-bottom:4px;">⚡ Operations, Smooth-Running Plans &amp; Automated Reminders</h3>
+            <h3 class="erp-card-title" style="margin-bottom:4px;">${isHi ? "⚡ संचालन, सुचारू योजनाएं और स्वचालित रिमाइंडर" : "⚡ Operations, Smooth-Running Plans &amp; Automated Reminders"}</h3>
             <div style="font-size:0.8rem;color:#9bb2a7;">
-              ${esc(ShalomOps.STORE_HOURS.weekdays)} • ${esc(ShalomOps.STORE_HOURS.sunday)} • Today (${esc(todayRoster.dayName)}): Open <b>${esc(todayRoster.opening)}</b> | Billing <b>${esc(todayRoster.billing)}</b> | Stock <b>${esc(todayRoster.stockCheck)}</b> | Close <b>${esc(todayRoster.closing)}</b>
+              ${esc(isHi ? HI.hoursWeekdays : ShalomOps.STORE_HOURS.weekdays)} • ${esc(isHi ? "रविवार: बंद" : ShalomOps.STORE_HOURS.sunday)} • ${isHi ? "आज" : "Today"} (${esc(isHi ? (HI.days[todayRoster.dayName] || todayRoster.dayName) : todayRoster.dayName)}): ${isHi ? HI.openLabel : "Open"} <b>${esc(todayRoster.opening)}</b> | ${isHi ? "बिलिंग" : "Billing"} <b>${esc(todayRoster.billing)}</b> | ${isHi ? HI.stockLabel : "Stock"} <b>${esc(todayRoster.stockCheck)}</b> | ${isHi ? HI.closeLabel : "Close"} <b>${esc(todayRoster.closing)}</b>
             </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button class="hero-btn ${!isHi ? "primary" : ""}" style="padding:6px 10px;font-size:0.78rem;" onclick="ShalomOps.setOpsLang('en');ShalomOpsDashboard.render()">EN</button>
+            <button class="hero-btn ${isHi ? "primary" : ""}" style="padding:6px 10px;font-size:0.78rem;" onclick="ShalomOps.setOpsLang('hi');ShalomOpsDashboard.render()">हिंदी</button>
             <button class="hero-btn" style="padding:6px 12px;font-size:0.78rem;" onclick="ShalomOps.requestDesktopNotificationPermission(); alert('Desktop notification permission requested.');">🔔 Enable Desktop Alerts</button>
           </div>
         </div>
@@ -110,24 +114,28 @@
 
   function renderRemindersTab(container, due) {
     const all = ShalomOps.getReminders();
+    const isHi = ShalomOps.getOpsLang && ShalomOps.getOpsLang() === "hi";
+    const HI = ShalomOps.HI_TEXT || {};
+    const remTitle = (r) => (isHi && HI.reminders && HI.reminders[r.id]) ? HI.reminders[r.id].title : r.title;
+    const remDesc = (r) => (isHi && HI.reminders && HI.reminders[r.id]) ? HI.reminders[r.id].desc : r.description;
     container.innerHTML = `
       ${due.length ? `
         <div class="erp-card" style="border-color:#f59e0b;margin-bottom:16px;">
-          <h4 class="erp-card-title" style="color:#fbbf24;">⏰ Due &amp; Overdue Reminders Right Now</h4>
+          <h4 class="erp-card-title" style="color:#fbbf24;">${isHi ? "⏰ अभी देय और लंबित रिमाइंडर" : "⏰ Due &amp; Overdue Reminders Right Now"}</h4>
           ${due.map(r => `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px;background:rgba(245,158,11,0.1);border-radius:8px;margin-bottom:8px;">
               <div>
-                <div style="font-weight:700;color:#fff;">[${esc(r.time)}] ${esc(r.title)}</div>
-                <div style="font-size:0.8rem;color:#cbd5e1;">${esc(r.description)} • Owner: <b>${esc(r.owner)}</b></div>
+                <div style="font-weight:700;color:#fff;">[${esc(r.time)}] ${esc(remTitle(r))}</div>
+                <div style="font-size:0.8rem;color:#cbd5e1;">${esc(remDesc(r))} • ${isHi ? "जिम्मेदार" : "Owner"}: <b>${esc(r.owner)}</b></div>
               </div>
               <div style="display:flex;gap:6px;">
-                <button class="hero-btn primary" style="padding:5px 10px;font-size:0.78rem;" onclick="ShalomOps.markReminderStatus('${r.id}','done');ShalomOpsDashboard.render('reminders')">✓ Done</button>
-                <button class="hero-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="ShalomOps.snoozeReminder('${r.id}',15);ShalomOpsDashboard.render('reminders')">⏰ 15m</button>
-                <a class="hero-btn" style="padding:5px 10px;font-size:0.78rem;text-decoration:none;background:#166534;color:#fff;" target="_blank" href="${ShalomOps.buildWhatsAppReminderURL(r.title, r.description)}">💬 WhatsApp</a>
+                <button class="hero-btn primary" style="padding:5px 10px;font-size:0.78rem;" onclick="ShalomOps.markReminderStatus('${r.id}','done');ShalomOpsDashboard.render('reminders')">${isHi ? "✓ पूर्ण" : "✓ Done"}</button>
+                <button class="hero-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="ShalomOps.snoozeReminder('${r.id}',15);ShalomOpsDashboard.render('reminders')">${isHi ? "⏰ 15 मिनट" : "⏰ 15m"}</button>
+                <a class="hero-btn" style="padding:5px 10px;font-size:0.78rem;text-decoration:none;background:#166534;color:#fff;" target="_blank" href="${ShalomOps.buildWhatsAppReminderURL(remTitle(r), remDesc(r))}">💬 WhatsApp</a>
               </div>
             </div>
           `).join("")}
-        </div>` : `<div class="erp-card" style="margin-bottom:16px;color:#34d399;font-weight:600;">✅ All due reminders for the current time are up to date!</div>`}
+        </div>` : `<div class="erp-card" style="margin-bottom:16px;color:#34d399;font-weight:600;">${isHi ? "✅ वर्तमान समय के सभी देय रिमाइंडर पूरे हो चुके हैं!" : "✅ All due reminders for the current time are up to date!"}</div>`}
 
       <div class="erp-card" style="margin-bottom:16px;">
         <h4 class="erp-card-title">➕ Add Custom Operational Reminder</h4>
@@ -159,7 +167,7 @@
                 <tr>
                   <td><strong style="font-family:var(--font-mono);color:#f4df91;">${esc(r.time)}</strong></td>
                   <td><span class="kpi-badge">${esc(r.frequency)}</span></td>
-                  <td><strong>${esc(r.title)}</strong><br><small style="color:#94a3b8;">${esc(r.description)}</small></td>
+                  <td><strong>${esc(remTitle(r))}</strong><br><small style="color:#94a3b8;">${esc(remDesc(r))}</small></td>
                   <td>${esc(r.owner)}</td>
                   <td>${r.enabled ? '<span style="color:#34d399;font-weight:700;">Active</span>' : '<span style="color:#94a3b8;">Paused</span>'}</td>
                   <td style="white-space:nowrap;">
@@ -177,6 +185,8 @@
   function renderChecklistsTab(container) {
     const day = ShalomOps.getDayChecklists();
     const roster = ShalomOps.getRoster();
+    const isHi = ShalomOps.getOpsLang && ShalomOps.getOpsLang() === "hi";
+    const HI = ShalomOps.HI_TEXT || {};
     const staffOptions = ["Anjana", "Suresh", "Ramesh", "John Joy (Owner)", "Closed"];
     const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -185,10 +195,11 @@
         <h4 class="erp-card-title">${title}</h4>
         ${ShalomOps.CHECKLIST_TEMPLATES[key].map(item => {
           const st = day.items[item.id] || {};
+          const labelText = isHi && HI.checklist ? (HI.checklist[item.id] || item.text) : item.text;
           return `
             <label style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);cursor:pointer;font-size:0.86rem;color:${st.done ? "#86efac" : "#e2e8f0"};">
               <input type="checkbox" ${st.done ? "checked" : ""} onchange="ShalomOps.toggleChecklistItem('${item.id}','Owner/Admin',this.checked);ShalomOpsDashboard.render('checklists')" style="accent-color:#10b981;">
-              <span style="flex:1;">${esc(item.text)}</span>
+              <span style="flex:1;">${esc(labelText)}</span>
               ${st.done ? `<small style="color:#94a3b8;">✓ ${esc(st.by || "")}</small>` : ""}
             </label>`;
         }).join("")}
@@ -196,10 +207,10 @@
 
     container.innerHTML = `
       <div class="erp-card" style="margin-bottom:16px;">
-        <h4 class="erp-card-title">👥 Weekly Staff Duty Roster (Anjana, Suresh &amp; Ramesh)</h4>
+        <h4 class="erp-card-title">${isHi ? "👥 साप्ताहिक स्टाफ ड्यूटी रोस्टर (अंजना, सुरेश और रमेश)" : "👥 Weekly Staff Duty Roster (Anjana, Suresh &amp; Ramesh)"}</h4>
         <div style="overflow-x:auto;">
           <table class="party-table">
-            <thead><tr><th>Day</th><th>Opening</th><th>Billing</th><th>Stock Check</th><th>Expiry Check</th><th>Closing</th></tr></thead>
+            <thead><tr><th>${isHi ? "दिन" : "Day"}</th><th>${isHi ? "खोलना" : "Opening"}</th><th>${isHi ? "बिलिंग" : "Billing"}</th><th>${isHi ? "स्टॉक जांच" : "Stock Check"}</th><th>${isHi ? "एक्सपायरी जांच" : "Expiry Check"}</th><th>${isHi ? "बंद करना" : "Closing"}</th></tr></thead>
             <tbody>
               ${days.map(d => {
                 const r = roster[d] || {};
@@ -207,15 +218,15 @@
                   <select class="auth-input" style="padding:4px 6px;font-size:0.78rem;" onchange="ShalomOpsDashboard.updateRosterCell('${d}','${field}',this.value)">
                     ${staffOptions.map(o => `<option value="${esc(o)}" ${r[field] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}
                   </select>`;
-                return `<tr><td><strong>${d}</strong></td><td>${sel("opening")}</td><td>${sel("billing")}</td><td>${sel("stockCheck")}</td><td>${sel("expiryCheck")}</td><td>${sel("closing")}</td></tr>`;
+                return `<tr><td><strong>${isHi ? (HI.days[d] || d) : d}</strong></td><td>${sel("opening")}</td><td>${sel("billing")}</td><td>${sel("stockCheck")}</td><td>${sel("expiryCheck")}</td><td>${sel("closing")}</td></tr>`;
               }).join("")}
             </tbody>
           </table>
         </div>
       </div>
-      ${renderChecklistGroup("opening", "🌅 Opening Checklist (Before 10:00 AM)")}
-      ${renderChecklistGroup("during", "🛒 During-Shift Checklist (10:00 AM – 8:30 PM)")}
-      ${renderChecklistGroup("closing", "🌙 Closing Checklist (8:30 PM)")}
+      ${renderChecklistGroup("opening", isHi ? HI.secOpening : "🌅 Opening Checklist (Before 10:00 AM)")}
+      ${renderChecklistGroup("during", isHi ? HI.secDuring : "🛒 During-Shift Checklist (10:00 AM – 8:30 PM)")}
+      ${renderChecklistGroup("closing", isHi ? HI.secClosing : "🌙 Closing Checklist (8:30 PM)")}
     `;
   }
 
