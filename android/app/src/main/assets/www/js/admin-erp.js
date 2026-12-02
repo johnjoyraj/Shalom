@@ -18,7 +18,10 @@
     valFilter: "ALL",
     ledgerType: "ALL",
     ledgerSearch: "",
-    ledgerShowZero: false
+    ledgerShowZero: false,
+    attFrom: "",
+    attTo: "",
+    attStaff: "ALL"
   };
 
   function fmt(n) {
@@ -110,6 +113,8 @@
     else if (tabId === "valuation") renderValuationModule();
     else if (tabId === "ledgers") renderLedgersModule();
     else if (tabId === "gst") renderGSTModule();
+    else if (tabId === "staff") renderStaffManagementModule();
+    else if (tabId === "attendance") renderAttendanceModule();
     else if (tabId === "backup") renderBackupModule();
   }
 
@@ -154,6 +159,7 @@
         <td style="font-family:var(--font-mono); color:var(--gold-light);">${esc(p.billNo)}</td>
         <td>${esc(p.date)}</td>
         <td><strong>${esc(p.supplierName)}</strong></td>
+        <td><span style="font-size:0.78rem;color:#7dd3fc;">👤 ${esc(p.staffName || "Admin")}</span></td>
         <td>${(p.items || []).length} items</td>
         <td>${fmt(p.taxableTotal)}</td>
         <td>${fmt(p.gstTotal)}</td>
@@ -169,10 +175,9 @@
             <h3 class="erp-card-title" style="margin:0;">🧾 Create Purchase Invoice (Stock Inward)</h3>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <label style="font-size:0.75rem; color:#cbd5e1; display:inline-flex; align-items:center; gap:4px;">
-                <span>Default Transport (₹/kg):</span>
-                <input type="number" id="purTransportRateInput" value="${state.transportRatePerKg}" min="0" step="0.5" style="width:62px; padding:4px 6px; background:#031810; color:#f4df91; border:1px solid #d4af37; border-radius:6px; font-weight:700;" oninput="ShalomAdminERP.setTransportRate(this.value)">
+                <span>Transport Rate (₹/kg):</span>
+                <input type="number" id="purTransportRateInput" value="${state.transportRatePerKg}" min="0" step="0.5" style="width:64px; padding:4px 6px; background:#031810; color:#f4df91; border:1px solid #d4af37; border-radius:6px; font-weight:700;" oninput="ShalomAdminERP.setTransportRate(this.value)">
               </label>
-              ${state.pdfPreview ? `<button type="button" class="hero-btn" style="padding:5px 10px; font-size:0.74rem; border-color:#38bdf8; color:#7dd3fc;" onclick="ShalomAdminERP.applyTransportRateToAll()">Apply to All Rows</button>` : ''}
               <input type="file" id="purXlsFileInput" accept=".xls,.xlsx,.csv" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromXLS(event)">
               <input type="file" id="purPdfFileInput" accept=".pdf" style="display:none;" onchange="ShalomAdminERP.importPurchaseFromPDF(event)">
               <button type="button" class="hero-btn primary" style="padding:6px 12px; font-size:0.78rem;" onclick="const inp=document.getElementById('purXlsFileInput'); if(inp){inp.value=''; inp.click();}">📥 Import XLS</button>
@@ -275,8 +280,8 @@
           </div>
           <div style="overflow-x:auto; max-height:540px;">
             <table class="erp-table">
-              <thead><tr><th>Bill No</th><th>Date</th><th>Supplier</th><th>Items</th><th>Taxable</th><th>ITC</th><th>Total</th><th>Status</th><th></th></tr></thead>
-              <tbody>${purRows || '<tr><td colspan="9" style="text-align:center; color:#94a3b8; padding:24px;">No purchase invoices recorded yet.</td></tr>'}</tbody>
+              <thead><tr><th>Bill No</th><th>Date</th><th>Supplier</th><th>Staff Name</th><th>Items</th><th>Taxable</th><th>ITC</th><th>Total</th><th>Status</th><th></th></tr></thead>
+              <tbody>${purRows || '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:24px;">No purchase invoices recorded yet.</td></tr>'}</tbody>
             </table>
           </div>
         </div>
@@ -357,12 +362,18 @@
       return { ...it, taxableValue: g.taxableValue, cgst: g.cgst, sgst: g.sgst, totalAmount: g.grossTotal };
     });
 
+    const activeStaff = ShalomERPCore.getActiveStaff();
+    const staffId = activeStaff ? activeStaff.id : "staff-admin";
+    const staffName = activeStaff ? activeStaff.name : "Admin";
+
     const dueAdded = payStatus === "Paid" ? 0 : Math.max(0, grandTotal - (payStatus === "Credit" ? 0 : paidNow));
     const purchaseRecord = {
       id: `PUR-${Date.now()}`,
       billNo,
       date,
       timestamp: new Date().toISOString(),
+      staffId,
+      staffName,
       supplierId: supplier.id,
       supplierName: supplier.name,
       items,
@@ -402,7 +413,8 @@
         unitCost: it.unitCost,
         refNo: billNo,
         reason: `Purchase from ${supplier.name}`,
-        staffName: "Admin"
+        staffId,
+        staffName
       });
     }
 
@@ -630,16 +642,13 @@
     const discPct = Math.max(0, Math.min(100, Number(item.discPct) || 0));
     const qty = Math.max(1, Number(item.qty) || 1);
     const wt = Math.max(0, Number(item.unitWeightKg) || 0);
-    const rowTrRate = item.transportPerKg !== undefined && item.transportPerKg !== null
-      ? Math.max(0, Number(item.transportPerKg) || 0)
-      : Math.max(0, Number(state.transportRatePerKg) || 0);
+    const billTrRate = Math.max(0, Number(state.transportRatePerKg) || 0);
 
     const effectiveBase = discPct > 0 ? round2(rateIncl * (1 - discPct / 100)) : round2(rateIncl);
-    const transportPerUnit = round2(wt * rowTrRate);
+    const transportPerUnit = round2(wt * billTrRate);
     const finalUnitCost = round2(effectiveBase + transportPerUnit);
     const taxable = round2(qty * finalUnitCost);
 
-    item.transportPerKg = rowTrRate;
     item.effectiveBaseRate = effectiveBase;
     item.transportPerUnit = transportPerUnit;
     item.finalUnitCost = finalUnitCost;
@@ -652,19 +661,23 @@
   function updatePdfPreviewDom(idx) {
     const pv = state.pdfPreview;
     if (!pv) return;
-    if (idx !== undefined && pv.items[idx]) {
-      const it = pv.items[idx];
+    const indices = idx !== undefined ? [idx] : pv.items.map((_, i) => i);
+    indices.forEach(i => {
+      const it = pv.items[i];
+      if (!it) return;
       const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-      setTxt(`pdfRowTranspU_${idx}`, `₹${Number(it.transportPerUnit).toFixed(2)}`);
-      setTxt(`pdfRowUnitCost_${idx}`, `₹${Number(it.finalUnitCost).toFixed(2)}`);
-      setTxt(`pdfRowTaxable_${idx}`, `₹${Number(it.taxable).toFixed(2)}`);
-      setTxt(`pdfRowTotal_${idx}`, `₹${Number(it.lineTotal).toFixed(2)}`);
-      const hint = document.getElementById(`pdfRowMrpHint_${idx}`);
+      setTxt(`pdfRowTranspU_${i}`, `₹${Number(it.transportPerUnit).toFixed(2)}`);
+      setTxt(`pdfRowUnitCost_${i}`, `₹${Number(it.finalUnitCost).toFixed(2)}`);
+      setTxt(`pdfRowTaxable_${i}`, `₹${Number(it.taxable).toFixed(2)}`);
+      setTxt(`pdfRowTotal_${i}`, `₹${Number(it.lineTotal).toFixed(2)}`);
+      const hint = document.getElementById(`pdfRowMrpHint_${i}`);
       if (hint) hint.style.display = Number(it.mrpRate) > 0 ? "none" : "block";
-    }
+    });
     const grandTotal = pv.items.reduce((s, it) => s + (Number(it.lineTotal) || 0), 0);
     const gtEl = document.getElementById("pdfPreviewGrandTotal");
     if (gtEl) gtEl.textContent = `Converted Purchase Total: ${fmt(grandTotal)} (GST: ₹0.00)`;
+    const subEl = document.getElementById("pdfPreviewSubtitle");
+    if (subEl) subEl.textContent = `Tax & Transport (₹${state.transportRatePerKg}/kg) are folded into Unit Cost; GST is set to 0%. MRP/Rate > 0 updates Inventory Master; 0 keeps existing DB MRP.`;
   }
 
   function renderPdfPreviewBox() {
@@ -682,7 +695,7 @@
         <tr style="${rowStyle}">
           <td>${idx + 1}</td>
           <td><input type="text" value="${esc(it.code)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'code',this.value)" style="width:84px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
-          <td><input type="text" value="${esc(it.name)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'name',this.value)" style="min-width:165px;width:100%;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
+          <td><input type="text" value="${esc(it.name)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'name',this.value)" style="min-width:170px;width:100%;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
           <td><input type="text" value="${esc(it.hsnCode)}" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'hsnCode',this.value)" style="width:72px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
           <td><input type="number" min="1" value="${it.qty}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'qty',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'qty',this.value)" style="width:54px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
           <td><input type="number" step="0.01" min="0" value="${it.rateInclTax}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'rateInclTax',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'rateInclTax',this.value)" style="width:70px;padding:3px 5px;background:#031810;color:#fff;border:1px solid #3d6052;border-radius:4px;font-size:0.78rem;"></td>
@@ -691,7 +704,6 @@
             <input type="number" step="0.001" min="0" value="${it.unitWeightKg}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'unitWeightKg',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'unitWeightKg',this.value)" style="width:62px;padding:3px 5px;background:${missingWt ? '#78350f' : '#031810'};color:#fff;border:1px solid ${missingWt ? '#fbbf24' : '#3d6052'};border-radius:4px;font-size:0.78rem;font-weight:700;">
             ${missingWt ? '<div style="font-size:0.68rem;color:#fde68a;">Enter kg</div>' : ''}
           </td>
-          <td><input type="number" step="0.5" min="0" value="${it.transportPerKg}" oninput="ShalomAdminERP.updatePdfPreviewItem(${idx},'transportPerKg',this.value,true)" onchange="ShalomAdminERP.updatePdfPreviewItem(${idx},'transportPerKg',this.value)" style="width:62px;padding:3px 5px;background:#031810;color:#f4df91;border:1px solid #d4af37;border-radius:4px;font-size:0.78rem;font-weight:700;"></td>
           <td id="pdfRowTranspU_${idx}" style="font-size:0.78rem;color:#7dd3fc;">₹${Number(it.transportPerUnit).toFixed(2)}</td>
           <td id="pdfRowUnitCost_${idx}" style="font-size:0.84rem;font-weight:800;color:#34d399;">₹${Number(it.finalUnitCost).toFixed(2)}</td>
           <td>
@@ -710,12 +722,9 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <div>
             <h4 style="margin:0;color:#7dd3fc;font-size:0.96rem;">📄 PDF Invoice Preview &amp; Weight-Based Conversion (${pv.items.length} items)</h4>
-            <div style="font-size:0.76rem;color:#cbd5e1;">Tax &amp; per-row Transport/kg are folded into Unit Cost; GST is set to 0%. MRP/Rate &gt; 0 updates Inventory Master; 0 keeps existing DB MRP.</div>
+            <div id="pdfPreviewSubtitle" style="font-size:0.76rem;color:#cbd5e1;">Tax &amp; Transport (₹${state.transportRatePerKg}/kg) are folded into Unit Cost; GST is set to 0%. MRP/Rate &gt; 0 updates Inventory Master; 0 keeps existing DB MRP.</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="hero-btn" style="padding:4px 10px;font-size:0.74rem;border-color:#38bdf8;color:#7dd3fc;" onclick="ShalomAdminERP.applyTransportRateToAll()">⚡ Apply ₹${state.transportRatePerKg}/kg to All Rows</button>
-            ${missingWtCount > 0 ? `<span style="background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.76rem;font-weight:700;">⚠️ ${missingWtCount} row(s) missing weight — highlighted in yellow</span>` : ''}
-          </div>
+          ${missingWtCount > 0 ? `<span style="background:rgba(245,158,11,0.22);border:1px solid #f59e0b;color:#fde68a;padding:4px 10px;border-radius:999px;font-size:0.76rem;font-weight:700;">⚠️ ${missingWtCount} row(s) missing weight — highlighted in yellow</span>` : ''}
         </div>
 
         <div class="erp-form-grid" style="margin-bottom:10px;">
@@ -727,9 +736,9 @@
         <div style="overflow-x:auto;max-height:380px;">
           <table class="erp-table" style="font-size:0.78rem;">
             <thead>
-              <tr><th>#</th><th>Code</th><th>Item</th><th>HSN</th><th>Qty</th><th>Rate (Incl.)</th><th>Disc %</th><th>Wt (kg)</th><th>Transport / kg</th><th>Transp/u</th><th>Unit Cost</th><th>MRP/Rate</th><th>Taxable</th><th>GST</th><th>Total</th><th></th></tr>
+              <tr><th>#</th><th>Code</th><th>Item</th><th>HSN</th><th>Qty</th><th>Rate (Incl.)</th><th>Disc %</th><th>Wt (kg)</th><th>Transp/u</th><th>Unit Cost</th><th>MRP/Rate</th><th>Taxable</th><th>GST</th><th>Total</th><th></th></tr>
             </thead>
-            <tbody>${rowsHtml || '<tr><td colspan="16" style="text-align:center;color:#94a3b8;padding:16px;">No items extracted.</td></tr>'}</tbody>
+            <tbody>${rowsHtml || '<tr><td colspan="15" style="text-align:center;color:#94a3b8;padding:16px;">No items extracted.</td></tr>'}</tbody>
           </table>
         </div>
 
@@ -747,30 +756,8 @@
   function setTransportRate(val) {
     state.transportRatePerKg = Math.max(0, Number(val) || 0);
     if (state.pdfPreview && Array.isArray(state.pdfPreview.items)) {
-      state.pdfPreview.items.forEach(it => {
-        it.transportPerKg = state.transportRatePerKg;
-        recalcPdfItem(it);
-      });
-      renderPurchasesModule();
-      const inp = document.getElementById("purTransportRateInput");
-      if (inp) {
-        inp.focus();
-        if (inp.type !== "number" && typeof inp.setSelectionRange === "function") {
-          inp.setSelectionRange(inp.value.length, inp.value.length);
-        }
-      }
-    }
-  }
-
-  function applyTransportRateToAll() {
-    const inp = document.getElementById("purTransportRateInput");
-    if (inp) state.transportRatePerKg = Math.max(0, Number(inp.value) || 0);
-    if (state.pdfPreview && Array.isArray(state.pdfPreview.items)) {
-      state.pdfPreview.items.forEach(it => {
-        it.transportPerKg = state.transportRatePerKg;
-        recalcPdfItem(it);
-      });
-      renderPurchasesModule();
+      state.pdfPreview.items.forEach(recalcPdfItem);
+      updatePdfPreviewDom();
     }
   }
 
@@ -842,12 +829,11 @@
   function exportPdfPreviewXLSX() {
     const pv = state.pdfPreview;
     if (!pv || !pv.items.length) return;
-    const headers = ["Item Code", "Item Name", "Qty", "Transport / kg", "Unit Cost", "MRP/Rate", "Taxable", "GST %", "Total", "HSN Code", "Supplier", "Bill No", "Date"];
+    const headers = ["Item Code", "Item Name", "Qty", "Unit Cost", "MRP/Rate", "Taxable", "GST %", "Total", "HSN Code", "Supplier", "Bill No", "Date"];
     const rows = pv.items.map(it => [
       it.code || "",
       it.name,
       it.qty,
-      it.transportPerKg,
       it.finalUnitCost,
       Number(it.mrpRate) || 0,
       it.taxable,
@@ -1758,6 +1744,202 @@
   }
 
   // =========================================================================
+  // 15B. STAFF MANAGEMENT (Add / Deactivate / Remove + Session Revocation)
+  // =========================================================================
+  async function renderStaffManagementModule() {
+    const el = document.getElementById("erpPanel_staff");
+    if (!el) return;
+    await ShalomERPCore.syncStaffFromCloud().catch(() => {});
+    const staffList = ShalomERPCore.getStaffAccounts();
+
+    const rows = staffList.map(s => {
+      const isRemoved = s.removed === true;
+      const isActive = s.active !== false && !isRemoved;
+      const statusBadge = isRemoved
+        ? '<span class="kpi-badge badge-payable">Removed</span>'
+        : (isActive ? '<span class="kpi-badge badge-receivable">Active</span>' : '<span class="kpi-badge badge-payable">Deactivated</span>');
+      return `
+        <tr>
+          <td><strong>${esc(s.avatar || "👤")} ${esc(s.name)}</strong></td>
+          <td style="font-family:var(--font-mono);color:#cbd5e1;">${esc(s.username || "-")}</td>
+          <td>${esc(s.role || "Counter Staff")}</td>
+          <td style="font-family:var(--font-mono);color:#fde68a;">${esc(s.pin || "")}</td>
+          <td>${statusBadge}</td>
+          <td style="white-space:nowrap;">
+            ${s.id !== "staff-admin" ? `
+              <button type="button" class="hero-btn" style="padding:4px 8px;font-size:0.75rem;" onclick="ShalomAdminERP.toggleStaffActiveFromAdmin('${esc(s.id)}', ${!isActive})">
+                ${isActive ? "⏸️ Deactivate" : "▶️ Activate"}
+              </button>
+              ${!isRemoved ? `<button type="button" class="hero-btn" style="padding:4px 8px;font-size:0.75rem;color:#f87171;margin-left:4px;" onclick="ShalomAdminERP.removeStaffFromAdmin('${esc(s.id)}')">🗑️ Remove</button>` : ""}
+            ` : '<span style="font-size:0.74rem;color:#94a3b8;">Primary Admin</span>'}
+          </td>
+        </tr>`;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="erp-grid-2">
+        <div class="erp-card">
+          <h3 class="erp-card-title">➕ Add New Staff Member</h3>
+          <div class="erp-form-grid">
+            <div><label class="erp-label">Full Name</label><input type="text" id="admNewStaffName" class="erp-input" placeholder="e.g. Anjana Emmanuel"></div>
+            <div><label class="erp-label">Username</label><input type="text" id="admNewStaffUser" class="erp-input" placeholder="e.g. anjana"></div>
+            <div>
+              <label class="erp-label">Role</label>
+              <select id="admNewStaffRole" class="erp-input">
+                <option value="Counter Staff">Counter Staff</option>
+                <option value="Store Manager">Store Manager</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div><label class="erp-label">Login PIN (4+ digits)</label><input type="text" id="admNewStaffPin" class="erp-input" placeholder="e.g. 4444"></div>
+          </div>
+          <button type="button" class="hero-btn primary" style="margin-top:12px;" onclick="ShalomAdminERP.addStaffFromAdmin()">✅ Add Active Staff</button>
+        </div>
+
+        <div class="erp-card">
+          <h3 class="erp-card-title">👥 Staff Roster (${staffList.length})</h3>
+          <p style="font-size:0.78rem;color:#94a3b8;margin-top:0;">Deactivating or removing a staff member immediately invalidates their active session and blocks further logins.</p>
+          <div style="overflow-x:auto;">
+            <table class="erp-table">
+              <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>PIN</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  async function addStaffFromAdmin() {
+    const name = document.getElementById("admNewStaffName")?.value.trim();
+    const username = document.getElementById("admNewStaffUser")?.value.trim();
+    const role = document.getElementById("admNewStaffRole")?.value || "Counter Staff";
+    const pin = document.getElementById("admNewStaffPin")?.value.trim();
+    try {
+      await ShalomERPCore.addStaffMember({ name, username, role, pin });
+      renderStaffManagementModule();
+      alert(`✅ Staff member "${name}" added and synced to Cloud.`);
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  async function toggleStaffActiveFromAdmin(staffId, nextActive) {
+    await ShalomERPCore.setStaffActiveStatus(staffId, nextActive);
+    renderStaffManagementModule();
+  }
+
+  async function removeStaffFromAdmin(staffId) {
+    if (!confirm("Remove this staff member? Their active login session will be invalidated immediately.")) return;
+    await ShalomERPCore.removeStaffMember(staffId);
+    renderStaffManagementModule();
+  }
+
+  // =========================================================================
+  // 15C. STAFF ATTENDANCE (Admin View, Filters, Summary & Edit Access)
+  // =========================================================================
+  async function renderAttendanceModule() {
+    const el = document.getElementById("erpPanel_attendance");
+    if (!el) return;
+    await ShalomERPCore.syncStaffFromCloud().catch(() => {});
+    const records = await ShalomERPCore.syncAttendanceFromCloud().catch(() => ShalomERPCore.getAttendanceRecords());
+    const staffList = ShalomERPCore.getStaffAccounts();
+
+    const filtered = records.filter(r => {
+      if (state.attFrom && r.date < state.attFrom) return false;
+      if (state.attTo && r.date > state.attTo) return false;
+      if (state.attStaff !== "ALL" && r.staffId !== state.attStaff) return false;
+      return true;
+    });
+
+    const totalsByStaff = {};
+    filtered.forEach(r => {
+      const k = r.staffName || r.staffId;
+      totalsByStaff[k] = (totalsByStaff[k] || 0) + (Number(r.hours) || 0);
+    });
+    const summaryPills = Object.entries(totalsByStaff).map(([name, hrs]) =>
+      `<div class="erp-stat-pill"><span>${esc(name)}</span><strong style="color:var(--gold-light);">${hrs.toFixed(2)} hrs</strong></div>`
+    ).join("");
+
+    const staffOpts = staffList.map(s => `<option value="${esc(s.id)}" ${state.attStaff === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+    const addStaffOpts = staffList.filter(s => !s.removed).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+
+    const rows = filtered.map(r => `
+      <tr>
+        <td><strong>${esc(r.date)}</strong></td>
+        <td>👤 ${esc(r.staffName)}</td>
+        <td style="font-weight:800;color:var(--gold-light);">${Number(r.hours).toFixed(2)} hrs</td>
+        <td style="font-size:0.78rem;color:#94a3b8;">${r.submittedAt ? new Date(r.submittedAt).toLocaleString("en-IN") : "-"}</td>
+        <td style="font-size:0.78rem;color:#cbd5e1;">${esc(r.lastEditedBy || r.staffName)}</td>
+        <td><button type="button" class="hero-btn" style="padding:4px 8px;font-size:0.75rem;" onclick="ShalomAdminERP.adminEditAttendancePrompt('${esc(r.id)}')">✏️ Edit</button></td>
+      </tr>`).join("");
+
+    el.innerHTML = `
+      <div class="erp-card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <h3 class="erp-card-title" style="margin:0;">🕒 Staff Attendance Register (${filtered.length} entries)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="date" class="erp-input" style="width:auto;" value="${esc(state.attFrom)}" onchange="ShalomAdminERP.setAttFilter('attFrom', this.value)">
+            <input type="date" class="erp-input" style="width:auto;" value="${esc(state.attTo)}" onchange="ShalomAdminERP.setAttFilter('attTo', this.value)">
+            <select class="erp-input" style="width:auto;" onchange="ShalomAdminERP.setAttFilter('attStaff', this.value)">
+              <option value="ALL">All Staff</option>
+              ${staffOpts}
+            </select>
+          </div>
+        </div>
+        <div class="erp-kpi-strip" style="margin-bottom:12px;">${summaryPills || '<div class="erp-stat-pill"><span>Total Hours</span><strong>0.00 hrs</strong></div>'}</div>
+        <div style="overflow-x:auto;max-height:420px;">
+          <table class="erp-table">
+            <thead><tr><th>Date</th><th>Staff Name</th><th>Total Worked Hours</th><th>Submitted At</th><th>Last Edited By</th><th>Action</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">No attendance records matching filters.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="erp-card">
+        <h3 class="erp-card-title">➕ Add / Update Missing Day Attendance (Admin)</h3>
+        <div class="erp-form-grid">
+          <div><label class="erp-label">Staff Member</label><select id="admAttStaffSelect" class="erp-input">${addStaffOpts}</select></div>
+          <div><label class="erp-label">Date</label><input type="date" id="admAttDateInput" class="erp-input" value="${ShalomERPCore.getLocalTodayDate()}"></div>
+          <div><label class="erp-label">Total Worked Hours</label><input type="number" step="0.25" min="0.25" max="24" id="admAttHoursInput" class="erp-input" placeholder="e.g. 8.5"></div>
+        </div>
+        <button type="button" class="hero-btn primary" style="margin-top:12px;" onclick="ShalomAdminERP.adminAddAttendanceFromForm()">💾 Save Attendance Record</button>
+      </div>`;
+  }
+
+  function setAttFilter(k, v) {
+    state[k] = v;
+    renderAttendanceModule();
+  }
+
+  async function adminEditAttendancePrompt(recId) {
+    const rec = ShalomERPCore.getAttendanceRecords().find(r => r.id === recId);
+    if (!rec) return;
+    const val = prompt(`Edit Worked Hours for ${rec.staffName} on ${rec.date}:`, String(rec.hours));
+    if (val === null) return;
+    const h = Number(val);
+    if (isNaN(h) || h <= 0 || h > 24) {
+      alert("Please enter valid worked hours (0.25 - 24).");
+      return;
+    }
+    await ShalomERPCore.adminSaveAttendance({ id: rec.id, date: rec.date, staffId: rec.staffId, staffName: rec.staffName, hours: h, editorName: "Admin" });
+    renderAttendanceModule();
+  }
+
+  async function adminAddAttendanceFromForm() {
+    const staffId = document.getElementById("admAttStaffSelect")?.value;
+    const date = document.getElementById("admAttDateInput")?.value;
+    const hours = document.getElementById("admAttHoursInput")?.value;
+    const staff = ShalomERPCore.getStaffAccounts().find(s => s.id === staffId);
+    try {
+      await ShalomERPCore.adminSaveAttendance({ date, staffId, staffName: staff ? staff.name : staffId, hours, editorName: "Admin" });
+      renderAttendanceModule();
+      alert("✅ Attendance saved.");
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  // =========================================================================
   // 16. DATA EXPORT, BACKUP & PRINTING
   // =========================================================================
   function renderBackupModule() {
@@ -1837,7 +2019,6 @@
     importPurchaseFromPDF,
     handlePdfFile,
     setTransportRate,
-    applyTransportRateToAll,
     updatePdfHeader,
     updatePdfPreviewItem,
     removePdfPreviewItem,
@@ -1887,6 +2068,12 @@
     exportStaffSalesCSV,
     exportValuationCSV,
     exportPnLCSV,
-    exportGSTCSV
+    exportGSTCSV,
+    addStaffFromAdmin,
+    toggleStaffActiveFromAdmin,
+    removeStaffFromAdmin,
+    setAttFilter,
+    adminEditAttendancePrompt,
+    adminAddAttendanceFromForm
   };
 })(window);

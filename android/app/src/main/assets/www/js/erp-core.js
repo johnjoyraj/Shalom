@@ -23,7 +23,8 @@
     COST_OVERRIDES: "shalom_cost_overrides_v1",
     OPENING_BALANCES: "shalom_opening_balances_v1",
     CASH_TRANSFERS: "shalom_cash_transfers_v1",
-    CASH_DIFFERENCES: "shalom_cash_differences_v1"
+    CASH_DIFFERENCES: "shalom_cash_differences_v1",
+    ATTENDANCE: "shalom_staff_attendance_v1"
   };
 
   function safeReadJSON(key, fallback) {
@@ -150,7 +151,8 @@
       unitCost: entry.unitCost !== undefined && entry.unitCost !== null ? Number(entry.unitCost) : null,
       refNo: entry.refNo || "",
       reason: entry.reason || "",
-      staffName: entry.staffName || "Admin"
+      staffId: entry.staffId || (getActiveStaff()?.id || ""),
+      staffName: entry.staffName || (getActiveStaff()?.name || "Admin")
     };
     movements.unshift(record);
     // Keep last 2000 movements in localStorage to avoid quota bloat; full history in Firebase
@@ -325,6 +327,27 @@
     return overrides[productId];
   }
 
+  async function setProductMrpOverride(productId, mrpRate) {
+    const num = Number(mrpRate);
+    if (isNaN(num) || num < 0) return null;
+    const rounded = Math.round(num * 100) / 100;
+    const overrides = getCostOverrides();
+    const prev = overrides[productId] || {};
+    overrides[productId] = {
+      ...prev,
+      productId,
+      mrpRate: rounded,
+      updatedAt: new Date().toISOString()
+    };
+    if (typeof SHALOM_PRODUCTS !== "undefined" && Array.isArray(SHALOM_PRODUCTS)) {
+      const prod = SHALOM_PRODUCTS.find(p => p.id === productId);
+      if (prod) prod.mrp = rounded;
+    }
+    safeWriteJSON(KEYS.COST_OVERRIDES, overrides);
+    await firebasePut("cost_overrides", productId, overrides[productId]);
+    return overrides[productId];
+  }
+
   function applySavedMrpOverrides() {
     if (typeof SHALOM_PRODUCTS === "undefined" || !Array.isArray(SHALOM_PRODUCTS)) return;
     const overrides = getCostOverrides();
@@ -450,6 +473,257 @@
     URL.revokeObjectURL(url);
   }
 
+  // =========================================================================
+  // STAFF MANAGEMENT, PERSISTENT LOGIN & REVOCATION
+  // =========================================================================
+  const DEFAULT_STAFF = [
+    { id: "staff-admin", name: "John Joy (Admin)", username: "admin", role: "Admin", pin: "7379", avatar: "👑", active: true },
+    { id: "staff-anjana", name: "Anjana Emmanuel", username: "anjana", role: "Counter Staff", pin: "1111", avatar: "👩‍💼", active: true },
+    { id: "staff-joy", name: "Joy", username: "joy", role: "Counter Staff", pin: "2222", avatar: "👨‍💼", active: true },
+    { id: "staff-suresh", name: "Suresh Kumar", username: "suresh", role: "Counter Staff", pin: "3333", avatar: "👨‍💼", active: true }
+  ];
+
+  function getStaffAccounts() {
+    const saved = safeReadJSON(KEYS.STAFF, null);
+    if (!Array.isArray(saved) || !saved.length) {
+      safeWriteJSON(KEYS.STAFF, DEFAULT_STAFF);
+      return DEFAULT_STAFF.map(s => ({ ...s }));
+    }
+    // Ensure required seed staff exist if migrating from legacy roster
+    const hasSeed = saved.some(s => s.id === "staff-anjana" || /anjana/i.test(s.name || ""));
+    if (!hasSeed) {
+      safeWriteJSON(KEYS.STAFF, DEFAULT_STAFF);
+      return DEFAULT_STAFF.map(s => ({ ...s }));
+    }
+    return saved;
+  }
+
+  async function saveStaffAccounts(accounts, syncCloud = true) {
+    safeWriteJSON(KEYS.STAFF, accounts);
+    if (syncCloud) {
+      for (const s of accounts) {
+        await firebasePut("staff_accounts", s.id, s);
+      }
+    }
+    return accounts;
+  }
+
+  async function syncStaffFromCloud() {
+    const cloud = await firebaseGetAll("staff_accounts");
+    if (cloud && cloud.length > 0) {
+      const merged = mergeById(getStaffAccounts(), cloud, "id", "updatedAt");
+      safeWriteJSON(KEYS.STAFF, merged);
+      return merged;
+    }
+    const local = getStaffAccounts();
+    for (const s of local) {
+      await firebasePut("staff_accounts", s.id, s);
+    }
+    return local;
+  }
+
+  async function addStaffMember({ name, username, role = "Counter Staff", pin, avatar = "👤" }) {
+    const cleanName = String(name || "").trim();
+    const cleanPin = String(pin || "").trim();
+    if (!cleanName || !cleanPin) throw new Error("Staff name and PIN are required.");
+    const cleanUser = String(username || cleanName.toLowerCase().replace(/[^a-z0-9]/g, "")).trim();
+    const accounts = getStaffAccounts();
+    const newStaff = {
+      id: `staff-${Date.now()}`,
+      name: cleanName,
+      username: cleanUser,
+      role: role || "Counter Staff",
+      pin: cleanPin,
+      avatar,
+      active: true,
+      removed: false,
+      updatedAt: new Date().toISOString()
+    };
+    accounts.push(newStaff);
+    safeWriteJSON(KEYS.STAFF, accounts);
+    await firebasePut("staff_accounts", newStaff.id, newStaff);
+    return newStaff;
+  }
+
+  async function setStaffActiveStatus(staffId, isActive) {
+    const accounts = getStaffAccounts();
+    const target = accounts.find(s => s.id === staffId);
+    if (!target) return null;
+    target.active = !!isActive;
+    if (isActive) target.removed = false;
+    target.updatedAt = new Date().toISOString();
+    safeWriteJSON(KEYS.STAFF, accounts);
+    await firebasePut("staff_accounts", target.id, target);
+    return target;
+  }
+
+  async function removeStaffMember(staffId) {
+    const accounts = getStaffAccounts();
+    const target = accounts.find(s => s.id === staffId);
+    if (!target) return false;
+    target.active = false;
+    target.removed = true;
+    target.removedAt = new Date().toISOString();
+    target.updatedAt = new Date().toISOString();
+    safeWriteJSON(KEYS.STAFF, accounts);
+    await firebasePut("staff_accounts", target.id, target);
+    const active = getActiveStaff();
+    if (active && active.id === staffId) {
+      logoutStaff();
+    }
+    return true;
+  }
+
+  function getActiveStaff() {
+    try {
+      const raw = localStorage.getItem(KEYS.ACTIVE_STAFF) || sessionStorage.getItem(KEYS.ACTIVE_STAFF);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function loginStaff(staffIdOrUsername, pin) {
+    const roster = await syncStaffFromCloud().catch(() => getStaffAccounts());
+    const q = String(staffIdOrUsername || "").trim().toLowerCase();
+    const staff = roster.find(s =>
+      String(s.id || "").toLowerCase() === q
+      || String(s.username || "").toLowerCase() === q
+      || String(s.name || "").toLowerCase() === q
+    );
+    if (!staff) return { ok: false, error: "Staff account not found." };
+    if (staff.active === false || staff.removed === true) {
+      return { ok: false, error: "This account has been deactivated or removed by Admin." };
+    }
+    if (String(staff.pin) !== String(pin || "").trim()) {
+      return { ok: false, error: "Incorrect PIN. Please try again." };
+    }
+    const sessionObj = {
+      id: staff.id,
+      name: staff.name,
+      username: staff.username || "",
+      role: staff.role || "Counter Staff",
+      avatar: staff.avatar || "👤",
+      active: true,
+      loggedInAt: new Date().toISOString()
+    };
+    safeWriteJSON(KEYS.ACTIVE_STAFF, sessionObj);
+    return { ok: true, staff: sessionObj };
+  }
+
+  function logoutStaff() {
+    try {
+      localStorage.removeItem(KEYS.ACTIVE_STAFF);
+      sessionStorage.removeItem(KEYS.ACTIVE_STAFF);
+    } catch (e) {}
+  }
+
+  async function verifyActiveStaffSession() {
+    const active = getActiveStaff();
+    if (!active || !active.id) return { valid: false, reason: "no_session" };
+    const roster = await syncStaffFromCloud().catch(() => getStaffAccounts());
+    const found = roster.find(s => s.id === active.id);
+    if (!found || found.active === false || found.removed === true) {
+      logoutStaff();
+      return { valid: false, reason: "revoked", staffName: active.name };
+    }
+    const refreshed = {
+      ...active,
+      name: found.name,
+      username: found.username || active.username || "",
+      role: found.role || active.role || "Counter Staff",
+      avatar: found.avatar || active.avatar || "👤",
+      active: true
+    };
+    safeWriteJSON(KEYS.ACTIVE_STAFF, refreshed);
+    return { valid: true, staff: refreshed };
+  }
+
+  // =========================================================================
+  // DAILY STAFF ATTENDANCE
+  // =========================================================================
+  function getLocalTodayDate() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getAttendanceRecords() {
+    const list = safeReadJSON(KEYS.ATTENDANCE, []);
+    return Array.isArray(list) ? list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) : [];
+  }
+
+  async function syncAttendanceFromCloud() {
+    const cloud = await firebaseGetAll("attendance");
+    if (!cloud) return getAttendanceRecords();
+    const merged = mergeById(getAttendanceRecords(), cloud, "id", "updatedAt");
+    safeWriteJSON(KEYS.ATTENDANCE, merged);
+    return merged.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }
+
+  async function submitStaffAttendance(hours, dateStr = null) {
+    const check = await verifyActiveStaffSession();
+    if (!check.valid) {
+      return { ok: false, reason: check.reason, error: check.reason === "revoked" ? "Your account was deactivated/removed by Admin." : "Please sign in first." };
+    }
+    const staff = check.staff;
+    const h = Math.round((Number(hours) || 0) * 100) / 100;
+    if (isNaN(h) || h <= 0 || h > 24) {
+      return { ok: false, error: "Please enter valid worked hours (between 0.25 and 24)." };
+    }
+    const today = dateStr || getLocalTodayDate();
+    const recId = `ATT_${sanitizeFirebaseKey(staff.id)}_${today}`;
+
+    const all = await syncAttendanceFromCloud().catch(() => getAttendanceRecords());
+    const existing = all.find(r => r.id === recId || (r.staffId === staff.id && r.date === today));
+    if (existing) {
+      return { ok: false, reason: "duplicate", existing, error: `Attendance already submitted for ${today} (${existing.hours} hrs).` };
+    }
+
+    const record = {
+      id: recId,
+      date: today,
+      staffId: staff.id,
+      staffName: staff.name,
+      hours: h,
+      submittedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastEditedBy: staff.name
+    };
+    const next = [record, ...all];
+    safeWriteJSON(KEYS.ATTENDANCE, next);
+    await firebasePut("attendance", recId, record);
+    return { ok: true, record };
+  }
+
+  async function adminSaveAttendance({ id = null, date, staffId, staffName, hours, editorName = "Admin" }) {
+    const h = Math.round((Number(hours) || 0) * 100) / 100;
+    if (!date || !staffId || isNaN(h) || h <= 0 || h > 24) {
+      throw new Error("Valid Date, Staff, and Worked Hours (0.25 - 24) are required.");
+    }
+    const recId = id || `ATT_${sanitizeFirebaseKey(staffId)}_${date}`;
+    const all = getAttendanceRecords();
+    const idx = all.findIndex(r => r.id === recId || (r.staffId === staffId && r.date === date));
+    const existing = idx >= 0 ? all[idx] : null;
+    const record = {
+      id: recId,
+      date,
+      staffId,
+      staffName: staffName || (existing ? existing.staffName : staffId),
+      hours: h,
+      submittedAt: existing ? existing.submittedAt : new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastEditedBy: editorName || "Admin"
+    };
+    if (idx >= 0) all[idx] = record;
+    else all.unshift(record);
+    safeWriteJSON(KEYS.ATTENDANCE, all);
+    await firebasePut("attendance", recId, record);
+    return record;
+  }
+
   global.ShalomERPCore = {
     FIREBASE_BASE_URL,
     KEYS,
@@ -478,8 +752,25 @@
     syncCashDifferencesFromCloud,
     getCostOverrides,
     setProductCostOverride,
+    setProductMrpOverride,
     applySavedMrpOverrides,
     getProductCostMeta,
+    DEFAULT_STAFF,
+    getStaffAccounts,
+    saveStaffAccounts,
+    syncStaffFromCloud,
+    addStaffMember,
+    setStaffActiveStatus,
+    removeStaffMember,
+    getActiveStaff,
+    loginStaff,
+    logoutStaff,
+    verifyActiveStaffSession,
+    getLocalTodayDate,
+    getAttendanceRecords,
+    syncAttendanceFromCloud,
+    submitStaffAttendance,
+    adminSaveAttendance,
     calculateGSTBreakdown,
     getFinancialYearRange,
     getCurrentFYStartYear,

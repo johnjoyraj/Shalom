@@ -1576,6 +1576,9 @@
       <button class="nav-tab-btn" id="tabBtnOnlineOrders" onclick="switchView('onlineOrders')" title="View, Approve & Complete Customer Online Orders">
         🛎️ Customer Orders <span class="tab-badge" id="badgeOnlineOrdersCount" style="display:none; background:#ef4444; color:#fff;">0</span>
       </button>
+      <button class="nav-tab-btn" id="tabBtnAttendance" onclick="switchView('attendance')" title="Submit Daily Staff Attendance">
+        🕒 Staff Attendance
+      </button>
       <a href="index.html" class="nav-tab-btn" style="text-decoration: none;" title="Open Customer Online Storefront">
         🌐 Storefront
       </a>
@@ -2055,6 +2058,57 @@
       </div>
     </div>
 
+    <!-- ====================================================================
+         VIEW 5: DAILY STAFF ATTENDANCE
+         ==================================================================== -->
+    <div class="pos-view" id="viewAttendance">
+      <div class="pos-card" style="max-width:760px; margin:0 auto;">
+        <h3 style="margin:0 0 6px 0; font-size:1.2rem; color:var(--gold-light); display:flex; align-items:center; gap:8px;">
+          <span>🕒</span> Daily Staff Attendance
+        </h3>
+        <p style="margin:0 0 16px 0; font-size:0.84rem; color:var(--text-muted);">
+          Submit your total worked hours once per day. Submitted entries are locked and synced directly to the Admin Dashboard.
+        </p>
+
+        <div id="staffAttendanceFormBox" style="background:rgba(0,0,0,0.28); border:1px solid var(--card-border); border-radius:12px; padding:16px; margin-bottom:18px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:14px;">
+            <div>
+              <label class="form-label">Staff Name</label>
+              <input type="text" id="attStaffNameInput" class="form-ctrl" readonly style="background:rgba(0,0,0,0.55); color:var(--gold-light); font-weight:700;">
+            </div>
+            <div>
+              <label class="form-label">Date (Today)</label>
+              <input type="text" id="attDateInput" class="form-ctrl" readonly style="background:rgba(0,0,0,0.55); color:#fff; font-weight:700;">
+            </div>
+            <div id="attHoursInputWrap">
+              <label class="form-label">Total Worked Hours</label>
+              <input type="number" id="attHoursInput" class="form-ctrl" min="0.25" max="24" step="0.25" placeholder="e.g. 8.5">
+            </div>
+          </div>
+          <div id="attActionArea">
+            <button type="button" class="btn-action btn-gold" id="btnSubmitAttendance" onclick="submitDailyAttendance()">
+              <span>✅</span> Submit Attendance
+            </button>
+          </div>
+          <div id="attLockedBanner" style="display:none; padding:12px 14px; border-radius:10px; background:rgba(16,185,129,0.16); border:1px solid #34d399; color:#a7f3d0; font-weight:700; font-size:0.9rem;">
+            <!-- Populated when today's attendance is locked -->
+          </div>
+        </div>
+
+        <h4 style="margin:0 0 10px 0; font-size:0.95rem; color:#cbd5e1;">📋 Your Recent Attendance Submissions</h4>
+        <div style="overflow-x:auto;">
+          <table class="data-table" style="width:100%;">
+            <thead>
+              <tr><th>Date</th><th>Staff Name</th><th>Worked Hours</th><th>Submitted At</th><th>Last Edited By</th></tr>
+            </thead>
+            <tbody id="staffAttendanceHistoryBody">
+              <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:16px;">No attendance records yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <!-- ====================================================================
@@ -2295,7 +2349,7 @@
   <!-- Google Cloud Real-time Database Sync Handler -->
   <script src="js/cloud-sync.js"></script>
   <script src="js/orders.js"></script>
-  <script src="js/erp-core.js"></script>
+  <script src="js/erp-core.js?v=20261208"></script>
 
   <!-- ====================================================================
        POS BILLING ENGINE, STAFF AUTH, DATABASE & THERMAL PRINT ENGINE
@@ -2318,12 +2372,12 @@
       ACTIVE_STAFF: 'shalom_active_staff'
     };
 
-    // Default Staff Accounts
-    const DEFAULT_STAFF = [
-      { id: "staff-1", name: "John Joy", role: "Store Owner", pin: "7379", avatar: "👑" },
-      { id: "staff-2", name: "Joyraj", role: "Store Manager", pin: "1234", avatar: "👨‍💼" },
-      { id: "staff-3", name: "Mary", role: "Counter Staff 1", pin: "2026", avatar: "👩‍💼" },
-      { id: "staff-4", name: "Thomas", role: "Counter Staff 2", pin: "5678", avatar: "👨‍💼" }
+    // Default Staff Accounts (shared with ShalomERPCore)
+    const DEFAULT_STAFF = (typeof ShalomERPCore !== 'undefined' && ShalomERPCore.DEFAULT_STAFF) ? ShalomERPCore.DEFAULT_STAFF : [
+      { id: "staff-admin", name: "John Joy (Admin)", username: "admin", role: "Admin", pin: "7379", avatar: "👑", active: true },
+      { id: "staff-anjana", name: "Anjana Emmanuel", username: "anjana", role: "Counter Staff", pin: "1111", avatar: "👩‍💼", active: true },
+      { id: "staff-joy", name: "Joy", username: "joy", role: "Counter Staff", pin: "2222", avatar: "👨‍💼", active: true },
+      { id: "staff-suresh", name: "Suresh Kumar", username: "suresh", role: "Counter Staff", pin: "3333", avatar: "👨‍💼", active: true }
     ];
 
     // Global App State (Guaranteed default active staff so billing NEVER blocks)
@@ -2529,6 +2583,10 @@
         document.getElementById('tabBtnOnlineOrders').classList.add('active');
         syncOnlineOrdersFromCloud();
         renderOnlineOrdersView();
+      } else if (viewName === 'attendance') {
+        document.getElementById('viewAttendance').classList.add('active-view');
+        document.getElementById('tabBtnAttendance').classList.add('active');
+        renderStaffAttendanceView();
       }
     }
 
@@ -2619,6 +2677,7 @@
     // STAFF AUTHENTICATION & DATABASE ATTRIBUTION
     // ========================================================================
     function getStaffAccounts() {
+      if (typeof ShalomERPCore !== 'undefined') return ShalomERPCore.getStaffAccounts();
       try {
         const saved = localStorage.getItem(STORAGE_KEYS.STAFF);
         return saved ? JSON.parse(saved) : DEFAULT_STAFF;
@@ -2628,6 +2687,10 @@
     }
 
     function saveStaffAccounts(accounts) {
+      if (typeof ShalomERPCore !== 'undefined') {
+        ShalomERPCore.saveStaffAccounts(accounts, true);
+        return;
+      }
       try {
         localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(accounts));
       } catch (e) {
@@ -2635,37 +2698,49 @@
       }
     }
 
-    function initStaffProfiles() {
-      const accounts = getStaffAccounts();
-      if (!localStorage.getItem(STORAGE_KEYS.STAFF)) {
-        saveStaffAccounts(DEFAULT_STAFF);
+    async function initStaffProfiles() {
+      if (typeof ShalomERPCore !== 'undefined') {
+        await ShalomERPCore.syncStaffFromCloud().catch(() => {});
       }
       renderStaffSignInTiles();
       updateStaffFilterDropdown();
     }
 
-    function checkStaffSession() {
+    async function checkStaffSession() {
+      if (typeof ShalomERPCore !== 'undefined') {
+        const res = await ShalomERPCore.verifyActiveStaffSession();
+        if (res.valid) {
+          activeStaff = res.staff;
+          applyActiveStaffUI();
+          return;
+        }
+        if (res.reason === 'revoked') {
+          activeStaff = null;
+          alert(`Session ended: "${res.staffName || 'Your account'}" has been deactivated or removed by Admin.`);
+          openStaffModal();
+          return;
+        }
+        // No session yet: prompt staff login
+        activeStaff = null;
+        openStaffModal();
+        return;
+      }
       try {
         const savedSession = localStorage.getItem(STORAGE_KEYS.ACTIVE_STAFF) || sessionStorage.getItem(STORAGE_KEYS.ACTIVE_STAFF);
-        if (savedSession) {
-          activeStaff = JSON.parse(savedSession);
-        } else {
-          // Default to John Joy so the system is immediately usable without blocker
-          activeStaff = { ...DEFAULT_STAFF[0] };
-          localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
-        }
+        if (savedSession) activeStaff = JSON.parse(savedSession);
+        else openStaffModal();
       } catch (e) {
-        activeStaff = { ...DEFAULT_STAFF[0] };
+        openStaffModal();
       }
       applyActiveStaffUI();
     }
 
     function renderStaffSignInTiles() {
       const container = document.getElementById('staffProfilesContainer');
-      const accounts = getStaffAccounts();
+      const accounts = getStaffAccounts().filter(s => s.active !== false && s.removed !== true);
       container.innerHTML = '';
 
-      accounts.forEach((staff, idx) => {
+      accounts.forEach((staff) => {
         const isCurrent = activeStaff && (staff.id === activeStaff.id);
         const tile = document.createElement('div');
         tile.className = 'staff-tile' + (isCurrent ? ' selected' : '');
@@ -2678,7 +2753,7 @@
         container.appendChild(tile);
       });
 
-      selectedStaffForLogin = activeStaff || accounts[0];
+      selectedStaffForLogin = (activeStaff && accounts.find(a => a.id === activeStaff.id)) || accounts[0] || null;
     }
 
     function selectStaffTile(staff, tileEl) {
@@ -2700,36 +2775,136 @@
       document.getElementById('staffPinInput').value = '';
     }
 
-    function authenticateStaffSession() {
+    async function authenticateStaffSession() {
       if (!selectedStaffForLogin) {
         alert('Please select a staff profile.');
         return;
       }
 
       const enteredPin = document.getElementById('staffPinInput').value.trim();
-      const masterPin = '7379';
+      if (!enteredPin) {
+        alert('Please enter your PIN to sign in.');
+        return;
+      }
 
-      // Accept individual staff PIN, password, or Master PIN (7379)
-      if (enteredPin === selectedStaffForLogin.pin || enteredPin === masterPin || enteredPin === 'admin' || enteredPin === '') {
+      if (typeof ShalomERPCore !== 'undefined') {
+        const res = await ShalomERPCore.loginStaff(selectedStaffForLogin.id, enteredPin);
+        if (res.ok) {
+          activeStaff = res.staff;
+          applyActiveStaffUI();
+          closeStaffModal();
+          playBeepSound();
+          if (document.getElementById('viewAttendance')?.classList.contains('active-view')) {
+            renderStaffAttendanceView();
+          }
+        } else {
+          alert(res.error || 'Login failed.');
+          clearPinInput();
+        }
+        return;
+      }
+
+      if (enteredPin === selectedStaffForLogin.pin || enteredPin === '7379') {
         activeStaff = { ...selectedStaffForLogin };
         sessionStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
         localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
-        
         applyActiveStaffUI();
         closeStaffModal();
         playBeepSound();
       } else {
-        alert('Incorrect PIN or Password for ' + selectedStaffForLogin.name + '. Please try again or use Master PIN 7379.');
+        alert('Incorrect PIN for ' + selectedStaffForLogin.name + '.');
         clearPinInput();
       }
     }
 
     function applyActiveStaffUI() {
-      if (!activeStaff) return;
+      if (!activeStaff) {
+        document.getElementById('currentStaffNameDisplay').innerText = 'Sign In Required';
+        document.getElementById('billStaffNameDisplay').innerText = 'Not Signed In';
+        document.getElementById('expStaffRecordedBy').value = 'Not Signed In';
+        document.getElementById('kpiCurrentStaffName').innerText = 'Staff';
+        return;
+      }
       document.getElementById('currentStaffNameDisplay').innerText = `${activeStaff.name} (${activeStaff.role || 'Staff'})`;
       document.getElementById('billStaffNameDisplay').innerText = activeStaff.name;
       document.getElementById('expStaffRecordedBy').value = `${activeStaff.name} (${activeStaff.role || 'Staff'})`;
       document.getElementById('kpiCurrentStaffName').innerText = activeStaff.name;
+      const attName = document.getElementById('attStaffNameInput');
+      if (attName) attName.value = activeStaff.name;
+    }
+
+    async function renderStaffAttendanceView() {
+      if (typeof ShalomERPCore === 'undefined') return;
+      const sessionCheck = await ShalomERPCore.verifyActiveStaffSession();
+      if (!sessionCheck.valid) {
+        activeStaff = null;
+        applyActiveStaffUI();
+        if (sessionCheck.reason === 'revoked') {
+          alert('Your staff account was deactivated or removed by Admin.');
+        }
+        openStaffModal();
+        return;
+      }
+      activeStaff = sessionCheck.staff;
+      applyActiveStaffUI();
+
+      const today = ShalomERPCore.getLocalTodayDate();
+      const nameEl = document.getElementById('attStaffNameInput');
+      const dateEl = document.getElementById('attDateInput');
+      const hoursWrap = document.getElementById('attHoursInputWrap');
+      const actionArea = document.getElementById('attActionArea');
+      const lockedBanner = document.getElementById('attLockedBanner');
+      const tbody = document.getElementById('staffAttendanceHistoryBody');
+
+      if (nameEl) nameEl.value = activeStaff.name;
+      if (dateEl) dateEl.value = today;
+
+      const records = await ShalomERPCore.syncAttendanceFromCloud().catch(() => ShalomERPCore.getAttendanceRecords());
+      const myToday = records.find(r => r.staffId === activeStaff.id && r.date === today);
+
+      if (myToday) {
+        if (hoursWrap) hoursWrap.style.display = 'none';
+        if (actionArea) actionArea.style.display = 'none';
+        if (lockedBanner) {
+          lockedBanner.style.display = 'block';
+          lockedBanner.innerHTML = `✅ Attendance submitted for today (${today}): <strong>${Number(myToday.hours).toFixed(2)} hrs</strong> — Locked (contact Admin for any edits).`;
+        }
+      } else {
+        if (hoursWrap) hoursWrap.style.display = 'block';
+        if (actionArea) actionArea.style.display = 'block';
+        if (lockedBanner) lockedBanner.style.display = 'none';
+      }
+
+      const myHistory = records.filter(r => r.staffId === activeStaff.id).slice(0, 30);
+      if (tbody) {
+        tbody.innerHTML = myHistory.map(r => `
+          <tr>
+            <td><strong>${r.date}</strong></td>
+            <td>${r.staffName}</td>
+            <td style="color:var(--gold-light);font-weight:800;">${Number(r.hours).toFixed(2)} hrs</td>
+            <td style="font-size:0.78rem;color:#94a3b8;">${r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-IN') : '-'}</td>
+            <td style="font-size:0.78rem;color:#cbd5e1;">${r.lastEditedBy || r.staffName}</td>
+          </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:16px;">No attendance records yet.</td></tr>';
+      }
+    }
+
+    async function submitDailyAttendance() {
+      if (typeof ShalomERPCore === 'undefined') return;
+      const hoursEl = document.getElementById('attHoursInput');
+      const res = await ShalomERPCore.submitStaffAttendance(hoursEl ? hoursEl.value : 0);
+      if (!res.ok) {
+        alert(res.error || 'Could not submit attendance.');
+        if (res.reason === 'revoked' || res.reason === 'no_session') {
+          activeStaff = null;
+          applyActiveStaffUI();
+          openStaffModal();
+        } else {
+          renderStaffAttendanceView();
+        }
+        return;
+      }
+      if (hoursEl) hoursEl.value = '';
+      renderStaffAttendanceView();
     }
 
     function openStaffModal() {
@@ -3294,11 +3469,23 @@
     // DATABASE STORAGE ENGINE: DUAL LOCAL & GOOGLE FIREBASE CLOUD
     // ========================================================================
     function createBillRecord() {
-      // Ensure active staff is always set
+      // Verify active staff is logged in and not deactivated/removed
       if (!activeStaff) {
-        activeStaff = { ...DEFAULT_STAFF[0] };
-        localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
-        applyActiveStaffUI();
+        alert('Please sign in with your Staff PIN before creating a bill.');
+        openStaffModal();
+        return null;
+      }
+      if (typeof ShalomERPCore !== 'undefined') {
+        const roster = ShalomERPCore.getStaffAccounts();
+        const me = roster.find(s => s.id === activeStaff.id);
+        if (!me || me.active === false || me.removed === true) {
+          ShalomERPCore.logoutStaff();
+          activeStaff = null;
+          applyActiveStaffUI();
+          alert('Your staff account has been deactivated or removed by Admin.');
+          openStaffModal();
+          return null;
+        }
       }
 
       if (currentCart.length === 0) {

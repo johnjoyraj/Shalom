@@ -1571,8 +1571,12 @@ document.addEventListener('DOMContentLoaded', () => {
           </td>
           <td style="font-size: 0.8rem; color: #5b6f65; font-weight: 600;">${p.unit || 'Pack'}</td>
           <td>
-            <strong style="color: #06281e;">₹${p.price}</strong>
-            ${p.mrp > p.price ? `<span style="font-size: 0.72rem; text-decoration: line-through; color: #8a9c93; margin-left: 4px;">₹${p.mrp}</span>` : ''}
+            <div style="font-weight:700;color:#06281e;">₹${p.price}</div>
+            <div style="display:flex;align-items:center;gap:4px;margin-top:3px;">
+              <span style="font-size:0.7rem;color:#5b6f65;">MRP:</span>
+              <input type="number" class="inv-mrp-input" data-id="${p.id}" value="${Number(p.mrp ?? p.price ?? 0)}" min="0" step="0.01" style="width:62px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;font-size:0.75rem;font-weight:700;" />
+              <button type="button" class="btn-save-mrp" data-id="${p.id}" title="Save MRP" style="padding:2px 6px;font-size:0.7rem;background:#059669;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:700;">💾</button>
+            </div>
           </td>
           <td>
             <div style="display: inline-flex; align-items: center; gap: 4px; background: #f7faf8; border: 1.5px solid #d4e5dc; border-radius: 8px; padding: 2px 4px;">
@@ -1703,6 +1707,56 @@ document.addEventListener('DOMContentLoaded', () => {
           updateKpis();
           renderStockTable();
           showToast(`${p.name} stock updated to ${val}`, 'success');
+        }
+      });
+    });
+
+    el.erpTableBody.querySelectorAll('.btn-save-mrp').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const input = el.erpTableBody.querySelector(`.inv-mrp-input[data-id="${id}"]`);
+        const raw = input ? input.value : '';
+        const newMrp = parseFloat(raw);
+        if (raw === '' || isNaN(newMrp) || newMrp < 0) {
+          showToast('Please enter a valid non-negative MRP (>= 0).', 'error');
+          return;
+        }
+        const p = SHALOM_PRODUCTS.find(x => x.id === id);
+        if (!p) return;
+        const roundedMrp = Math.round(newMrp * 100) / 100;
+        const prevMrp = Number(p.mrp || 0);
+        p.mrp = roundedMrp;
+        if (typeof ShalomERPCore !== 'undefined') {
+          await ShalomERPCore.setProductMrpOverride(p.id, roundedMrp);
+          const staff = ShalomERPCore.getActiveStaff();
+          await ShalomERPCore.recordStockMovement({
+            type: 'MRP_EDIT',
+            productId: p.id,
+            productCode: p.code || '',
+            productName: p.name,
+            qtyDelta: 0,
+            prevStock: p.stock || 0,
+            newStock: p.stock || 0,
+            unitCost: roundedMrp,
+            refNo: 'MRP-UPDATE',
+            reason: `MRP updated from ₹${prevMrp} to ₹${roundedMrp}`,
+            staffId: staff ? staff.id : '',
+            staffName: staff ? staff.name : 'Staff'
+          });
+        }
+        renderStockTable();
+        if (typeof renderPosCatalog === 'function') renderPosCatalog();
+        showToast(`MRP updated to ₹${roundedMrp.toFixed(2)} for ${p.name}`, 'success');
+      });
+    });
+
+    el.erpTableBody.querySelectorAll('.inv-mrp-input').forEach(input => {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const id = input.getAttribute('data-id');
+          const btn = el.erpTableBody.querySelector(`.btn-save-mrp[data-id="${id}"]`);
+          if (btn) btn.click();
         }
       });
     });
