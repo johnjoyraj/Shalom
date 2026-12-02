@@ -1594,6 +1594,12 @@
         <span id="cloudDot">🟢</span> <span id="cloudStatusText">Cloud Live</span>
       </div>
 
+      <button class="staff-badge-btn" id="posShiftOpsBtn" onclick="if(window.ShalomOps) ShalomOps.openStaffOpsModal()" title="Daily Opening/Closing Checklists, Reminders &amp; Cash Handover">
+        <span>📋</span>
+        <span>Shift Tasks</span>
+        <span id="posOpsDueBadge" style="display:none;background:#f59e0b;color:#02120b;border-radius:999px;padding:1px 6px;font-size:0.7rem;font-weight:800;">0</span>
+      </button>
+
       <button class="staff-badge-btn" id="currentStaffBadgeBtn" onclick="openStaffModal()">
         <span>👤</span>
         <span id="currentStaffNameDisplay">John Joy (Owner)</span>
@@ -2350,6 +2356,17 @@
   <script src="js/cloud-sync.js"></script>
   <script src="js/orders.js"></script>
   <script src="js/erp-core.js?v=20261208"></script>
+  <script src="js/ops-automation.js?v=20261202"></script>
+  <script>
+    if (typeof ShalomOps !== "undefined") {
+      ShalomOps.startReminderWatcher(function (due) {
+        const badge = document.getElementById("posOpsDueBadge");
+        if (!badge) return;
+        badge.textContent = due.length;
+        badge.style.display = due.length > 0 ? "inline-block" : "none";
+      });
+    }
+  </script>
 
   <!-- ====================================================================
        POS BILLING ENGINE, STAFF AUTH, DATABASE & THERMAL PRINT ENGINE

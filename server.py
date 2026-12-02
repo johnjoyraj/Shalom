@@ -303,6 +303,135 @@ class ShalomHTTPHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"success": False, "error": str(e)})
             return
 
+        # =====================================================================
+        # API: Read-Only Stock Lookup for WhatsApp Automation (Blueprint Sec 13)
+        # =====================================================================
+        if path == '/api/stock/lookup':
+            try:
+                q = (query.get('q', [''])[0] or '').strip().lower()
+                limit = min(20, max(1, int(query.get('limit', ['5'])[0])))
+                products_path = os.path.join(DIRECTORY, 'js', 'products_extracted.json')
+                backup_path = os.path.join(DIRECTORY, 'stock_live_backup.json')
+
+                products = []
+                if os.path.exists(products_path):
+                    with open(products_path, 'r', encoding='utf-8') as f:
+                        products = json.load(f)
+
+                live_overrides = {}
+                last_verified_at = None
+                data_quality = "unverified"
+                if os.path.exists(backup_path):
+                    mtime = os.path.getmtime(backup_path)
+                    last_verified_at = datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat()
+                    age_hours = (time.time() - mtime) / 3600.0
+                    data_quality = "fresh" if age_hours <= 24 else "stale"
+                    try:
+                        with open(backup_path, 'r', encoding='utf-8') as bf:
+                            bdata = json.load(bf)
+                            if isinstance(bdata, dict):
+                                live_overrides = bdata
+                    except Exception:
+                        pass
+
+                matches = []
+                words = [w for w in q.split() if w]
+                for p in products:
+                    name = str(p.get('name', ''))
+                    code = str(p.get('code', ''))
+                    pid = str(p.get('id', ''))
+                    hay = f"{pid} {code} {name} {p.get('categoryName', '')}".lower()
+                    if not q or all(w in hay for w in words):
+                        on_hand = live_overrides.get(pid, p.get('stock', 0))
+                        try:
+                            on_hand = float(on_hand)
+                        except Exception:
+                            on_hand = 0.0
+                        reserved = 0.0
+                        avail = max(0.0, on_hand - reserved)
+                        if data_quality != "fresh":
+                            stock_status = "needs_confirmation"
+                            message_policy = "escalate_to_staff"
+                        elif avail <= 0:
+                            stock_status = "out_of_stock"
+                            message_policy = "auto_reply"
+                        elif avail <= 3:
+                            stock_status = "low_stock"
+                            message_policy = "escalate_to_staff"
+                        else:
+                            stock_status = "in_stock"
+                            message_policy = "auto_reply"
+
+                        matches.append({
+                            "sku": pid,
+                            "barcode": code,
+                            "display_name": name,
+                            "variant": p.get("subCategory", ""),
+                            "unit": "pcs",
+                            "selling_price": p.get("price", 0),
+                            "on_hand_qty": on_hand,
+                            "reserved_qty": reserved,
+                            "available_qty": avail,
+                            "stock_status": stock_status,
+                            "last_verified_at": last_verified_at,
+                            "data_quality": data_quality,
+                            "message_policy": message_policy
+                        })
+                        if len(matches) >= limit:
+                            break
+
+                self._send_json(200, {
+                    "success": True,
+                    "query": q,
+                    "count": len(matches),
+                    "store_hours": "Mon-Sat 10:00 AM - 8:30 PM (Sunday Closed)",
+                    "results": matches
+                })
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
+            return
+
+        # =====================================================================
+        # API: Operations, Plans & Reminders State (GET)
+        # =====================================================================
+        if path == '/api/ops/state':
+            ops_path = os.path.join(DIRECTORY, 'ops_automation_state.json')
+            if os.path.exists(ops_path):
+                with open(ops_path, 'r', encoding='utf-8') as f:
+                    self._send_json(200, {"success": True, "state": json.load(f)})
+            else:
+                self._send_json(200, {"success": True, "state": {}})
+            return
+
+        if path == '/api/ops/reminders/due':
+            ops_path = os.path.join(DIRECTORY, 'ops_automation_state.json')
+            state = {}
+            if os.path.exists(ops_path):
+                try:
+                    with open(ops_path, 'r', encoding='utf-8') as f:
+                        state = json.load(f)
+                except Exception:
+                    state = {}
+            reminders = state.get("reminders") or [
+                {"id": "rem-opening", "time": "09:30", "frequency": "mon-sat", "title": "Opening Checklist & Float Check", "owner": "Opening Staff", "enabled": True},
+                {"id": "rem-fresh-stock", "time": "10:00", "frequency": "mon-sat", "title": "Fresh/Perishable & Priority Stock Count", "owner": "Stock Check Staff", "enabled": True},
+                {"id": "rem-midday-orders", "time": "14:00", "frequency": "mon-sat", "title": "Mid-Day Pending Orders & Expiry Spot Check", "owner": "Billing Staff", "enabled": True},
+                {"id": "rem-pre-close", "time": "20:15", "frequency": "mon-sat", "title": "Pre-Closing Stock & Expiry Wrap-up", "owner": "Closing Staff", "enabled": True},
+                {"id": "rem-closing-cash", "time": "20:30", "frequency": "mon-sat", "title": "Closing Checklist & Cash Handover Reconciliation", "owner": "Closing Staff + Owner", "enabled": True},
+                {"id": "rem-escalation", "time": "21:00", "frequency": "mon-sat", "title": "Daily Uncompleted Task Escalation", "owner": "Owner", "enabled": True}
+            ]
+            now_dt = datetime.now()
+            cur_hhmm = now_dt.strftime("%H:%M")
+            dow = now_dt.weekday() # 0=Mon..6=Sun
+            due = [
+                r for r in reminders
+                if r.get("enabled", True)
+                and (r.get("frequency") != "mon-sat" or dow <= 5)
+                and r.get("time", "99:99") <= cur_hhmm
+            ]
+            self._send_json(200, {"success": True, "time": cur_hhmm, "due": due})
+            return
+
         super().do_GET()
 
     def do_POST(self):
@@ -554,6 +683,34 @@ class ShalomHTTPHandler(http.server.SimpleHTTPRequestHandler):
             except Exception as e:
                 self._send_json(500, {"success": False, "error": str(e)})
                 return
+
+        # =====================================================================
+        # API: Operations, Plans & Reminders State (POST)
+        # =====================================================================
+        if path == '/api/ops/state':
+            try:
+                data = self._read_json_body()
+                node = data.get("node")
+                payload = data.get("data")
+                ops_path = os.path.join(DIRECTORY, 'ops_automation_state.json')
+                state = {}
+                if os.path.exists(ops_path):
+                    try:
+                        with open(ops_path, 'r', encoding='utf-8') as f:
+                            state = json.load(f)
+                    except Exception:
+                        state = {}
+                if node:
+                    state[node] = payload
+                elif isinstance(data, dict):
+                    state.update(data)
+                state["updatedAt"] = datetime.now(timezone.utc).isoformat()
+                with open(ops_path, 'w', encoding='utf-8') as f:
+                    json.dump(state, f, indent=2, ensure_ascii=False)
+                self._send_json(200, {"success": True, "message": "Ops state saved"})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e)})
+            return
 
         super().do_POST()
 

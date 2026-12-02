@@ -480,7 +480,8 @@
     { id: "staff-admin", name: "John Joy (Admin)", username: "admin", role: "Admin", pin: "7379", avatar: "👑", active: true },
     { id: "staff-anjana", name: "Anjana Emmanuel", username: "anjana", role: "Counter Staff", pin: "1111", avatar: "👩‍💼", active: true },
     { id: "staff-joy", name: "Joy", username: "joy", role: "Counter Staff", pin: "2222", avatar: "👨‍💼", active: true },
-    { id: "staff-suresh", name: "Suresh Kumar", username: "suresh", role: "Counter Staff", pin: "3333", avatar: "👨‍💼", active: true }
+    { id: "staff-suresh", name: "Suresh Kumar", username: "suresh", role: "Counter Staff", pin: "3333", avatar: "👨‍💼", active: true },
+    { id: "staff-ramesh", name: "Ramesh", username: "ramesh", role: "Counter Staff", pin: "4444", avatar: "👨‍💼", active: true }
   ];
 
   function getStaffAccounts() {
@@ -494,6 +495,12 @@
     if (!hasSeed) {
       safeWriteJSON(KEYS.STAFF, DEFAULT_STAFF);
       return DEFAULT_STAFF.map(s => ({ ...s }));
+    }
+    // Ensure newly onboarded Ramesh exists unless explicitly removed
+    const hasRamesh = saved.some(s => s.id === "staff-ramesh" || /ramesh/i.test(s.name || ""));
+    if (!hasRamesh) {
+      saved.push({ id: "staff-ramesh", name: "Ramesh", username: "ramesh", role: "Counter Staff", pin: "4444", avatar: "👨‍💼", active: true });
+      safeWriteJSON(KEYS.STAFF, saved);
     }
     return saved;
   }

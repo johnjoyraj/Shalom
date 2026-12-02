@@ -1934,6 +1934,7 @@
         <button class="erp-subnav-btn" data-tab="staff" onclick="ShalomAdminERP.switchAdminTab('staff')">👥 Staff Management</button>
         <button class="erp-subnav-btn" data-tab="attendance" onclick="ShalomAdminERP.switchAdminTab('attendance')">🕒 Staff Attendance</button>
         <button class="erp-subnav-btn" data-tab="backup" onclick="ShalomAdminERP.switchAdminTab('backup')">💾 Backup &amp; Export</button>
+        <button class="erp-subnav-btn" data-tab="opsAutomation" onclick="ShalomAdminERP.switchAdminTab('opsAutomation')">⚡ Ops &amp; Reminders <span id="opsAlertBadge" style="display:none;background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:0.7rem;margin-left:4px;"></span></button>
       </nav>
 
       <div id="dashboardOverviewContent">
@@ -2522,6 +2523,7 @@
       <section id="erpPanel_staff" class="erp-module-panel"></section>
       <section id="erpPanel_attendance" class="erp-module-panel"></section>
       <section id="erpPanel_backup" class="erp-module-panel"></section>
+      <section id="erpPanel_opsAutomation" class="erp-module-panel"></section>
 
     </main>
   </div>
@@ -2601,6 +2603,13 @@
   <script src="js/erp-core.js?v=20261208"></script>
   <script src="js/admin-cost-data.js"></script>
   <script src="js/admin-erp.js?v=20261208"></script>
+  <script src="js/ops-automation.js?v=20261202"></script>
+  <script src="js/ops-dashboard-ui.js?v=20261202"></script>
+  <script>
+    if (typeof ShalomOps !== "undefined" && typeof ShalomOpsDashboard !== "undefined") {
+      ShalomOps.startReminderWatcher(() => ShalomOpsDashboard.updateOpsBadge());
+    }
+  </script>
 
   <!-- ========================================================================
        JAVASCRIPT BUSINESS LOGIC & CLOUD DATA ENGINE

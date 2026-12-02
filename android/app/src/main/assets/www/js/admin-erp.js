@@ -116,6 +116,7 @@
     else if (tabId === "staff") renderStaffManagementModule();
     else if (tabId === "attendance") renderAttendanceModule();
     else if (tabId === "backup") renderBackupModule();
+    else if (tabId === "opsAutomation" && typeof ShalomOpsDashboard !== "undefined") ShalomOpsDashboard.render();
   }
 
   // =========================================================================
