@@ -711,7 +711,12 @@
       state.pdfPreview.items.forEach(recalcPdfItem);
       renderPurchasesModule();
       const inp = document.getElementById("purTransportRateInput");
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      if (inp) {
+        inp.focus();
+        if (inp.type !== "number" && typeof inp.setSelectionRange === "function") {
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      }
     }
   }
 
@@ -900,7 +905,7 @@
         const hsnHdr = items.find(it => /HSN\/SAC/i.test(it.str));
         const qtyHdr = items.find(it => /^Quantity$/i.test(it.str));
         const inclHdr = items.find(it => /\(Incl\./i.test(it.str)) || items.find(it => /^Rate$/i.test(it.str) && qtyHdr && it.x > qtyHdr.x && it.x < qtyHdr.x + 80);
-        const rateHdrs = items.filter(it => /^Rate$/i.test(it.str)).sort((a, b) => a.x - b.x);
+        const rateHdrs = items.filter(it => /^Rate$/i.test(it.str) && it.x > qtyHdr.x).sort((a, b) => a.x - b.x);
         const discHdr = items.find(it => /^Disc\.?/i.test(it.str));
         const amtHdr = items.find(it => /^Amount$/i.test(it.str));
 
@@ -911,8 +916,10 @@
         const hsnMinX = hsnHdr.x - 15;
         const gstMinX = hsnHdr.x + 42;
         const qtyMinX = qtyHdr.x - 18;
-        const inclMinX = (inclHdr ? inclHdr.x : (rateHdrs[0] ? rateHdrs[0].x : qtyHdr.x + 45)) - 18;
-        const exclMinX = (rateHdrs.length > 1 ? rateHdrs[1].x : inclMinX + 52) - 10;
+        const inclX = inclHdr ? inclHdr.x : (rateHdrs[0] ? rateHdrs[0].x : qtyHdr.x + 45);
+        const inclMinX = Math.max(qtyHdr.x + 38, inclX - 18);
+        const exclHdr = rateHdrs.find(r => r.x > inclX + 20) || rateHdrs[1];
+        const exclMinX = (exclHdr ? exclHdr.x : inclX + 52) - 10;
         const discMinX = (discHdr ? discHdr.x : exclMinX + 55) - 10;
         const amtMinX = (amtHdr ? amtHdr.x : discMinX + 45) - 15;
 
