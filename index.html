@@ -81,7 +81,8 @@
   <!-- Stylesheets -->
   <link rel="stylesheet" href="css/styles.css?v=20261203">
   
-  <!-- QR Code Library CDN -->
+  <!-- QR Code & Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
@@ -883,88 +884,16 @@
     <button type="button" class="modal-close-icon" id="closeCustLoginBtn" aria-label="Close modal" style="z-index: 10; top: 12px; right: 14px; background: rgba(0,0,0,0.25); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">✕</button>
 
     <!-- Open Customer Google Sign-In / Sign-Up -->
-    <div style="background: linear-gradient(135deg, #06281e, #0c3c2e); padding: 24px 20px 20px; text-align: center; color: #fff;">
-      <div style="font-size: 0.85rem; color: var(--gold-light); font-weight: 700; margin-bottom: 12px;">⚡ Instant Customer Sign-In / Sign-Up</div>
-      <button type="button" id="custGoogleSignInBtn" style="width: 100%; background: #ffffff; color: #1f2937; border: none; padding: 12px 16px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+    <div style="background: linear-gradient(135deg, #06281e, #0c3c2e); padding: 28px 22px 24px; text-align: center; color: #fff;">
+      <div style="font-size: 1.8rem; margin-bottom: 6px;">🌴</div>
+      <h3 style="margin: 0 0 4px; font-size: 1.15rem; color: #fff;">Shalom Kerala Stores</h3>
+      <div style="font-size: 0.82rem; color: var(--gold-light); font-weight: 700; margin-bottom: 16px;">⚡ Instant Customer Sign-In / Sign-Up</div>
+      <div id="custGsiButtonBox" style="display: flex; justify-content: center; min-height: 44px;"></div>
+      <button type="button" id="custGoogleSignInBtn" style="display: none; width: 100%; background: #ffffff; color: #1f2937; border: none; padding: 12px 16px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); margin-top: 8px;">
         <span style="font-weight:900;color:#4285F4;">G</span>
         <span>Continue with Google</span>
       </button>
-      <div id="custGoogleAuthError" style="display: none; margin-top: 8px; padding: 7px 10px; border-radius: 8px; background: rgba(239,68,68,0.2); color: #fecaca; font-size: 0.78rem;"></div>
-    </div>
-
-    <!-- Optional SMS Fallback Toggle -->
-    <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 18px; text-align: center;">
-      <button type="button" id="toggleSmsFallbackBtn" style="background: none; border: none; color: #64748b; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-decoration: underline;">
-        📱 Prefer Google SMS verification instead? Click here
-      </button>
-    </div>
-
-    <!-- SMS FALLBACK CONTAINER (Hidden by default) -->
-    <div id="smsFallbackContainer" style="display: none;">
-      <!-- STEP 1: ENTER MOBILE & NAME -->
-      <div id="custLoginStep1">
-        <div class="modal-header-padded" style="text-align: center; padding-top: 20px;">
-          <div style="width: 50px; height: 50px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: inline-flex; align-items: center; justify-content: center; font-size: 1.6rem; margin: 0 auto 8px auto;">
-            📱
-          </div>
-          <h4 style="margin-bottom: 4px; color: #0c3c2e;">Google Telecom SMS Fallback</h4>
-          <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">
-            Sends standard SMS code via carrier network
-          </p>
-        </div>
-
-        <div style="padding: 16px 22px;">
-          <form id="custLoginForm" onsubmit="return false;">
-            <div class="form-group" style="margin-bottom: 12px;">
-              <label for="custPhoneInput" class="form-label" style="font-weight: 700;">Mobile Number <span class="req">*</span></label>
-              <div style="display: flex; align-items: center; border: 1.5px solid var(--border-light); border-radius: 10px; overflow: hidden; background: #fff;">
-                <span style="padding: 0 12px; font-weight: 700; color: #5b6f65; background: #f0f4f2; border-right: 1px solid var(--border-light); line-height: 40px;">+91</span>
-                <input type="tel" id="custPhoneInput" class="input-control" placeholder="10-digit mobile number" maxlength="10" required style="border: none; border-radius: 0; flex: 1;">
-              </div>
-              <div class="field-error-msg" id="custPhoneError"></div>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 14px;">
-              <label for="custNameInput" class="form-label" style="font-weight: 700;">Your Name <span class="req">*</span></label>
-              <input type="text" id="custNameInput" class="input-control" placeholder="e.g. Rahul / Anjali / Wilson" required>
-              <div class="field-error-msg" id="custNameError"></div>
-            </div>
-
-            <div id="recaptcha-container" style="margin-bottom: 10px; display: flex; justify-content: center;"></div>
-
-            <button type="submit" class="btn btn-primary btn-large btn-block" id="custLoginSubmitBtn" style="font-weight: 800; background: linear-gradient(135deg, #0284c7, #0369a1); border: none;">
-              <span>📲 Send Google SMS Code →</span>
-            </button>
-          </form>
-        </div>
-      </div>
-
-      <!-- STEP 2: VERIFY SMS OTP -->
-      <div id="custLoginStep2" style="display: none; padding: 18px 22px;">
-        <div style="text-align: center; margin-bottom: 14px;">
-          <h4 style="margin-bottom: 4px; color: #0c3c2e;">Enter SMS Code</h4>
-          <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">
-            Sent to <strong id="custOtpPhoneDisplay">+91 </strong>
-            <button type="button" id="editCustPhoneBtn" style="background: none; border: none; color: #0284c7; text-decoration: underline; font-size: 0.76rem; cursor: pointer;">Edit</button>
-          </p>
-        </div>
-
-        <form id="custOtpForm" onsubmit="return false;">
-          <div class="form-group" style="margin-bottom: 14px;">
-            <input type="text" id="custOtpInput" class="input-control" placeholder="••••••" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" style="text-align: center; font-size: 1.5rem; letter-spacing: 6px; font-weight: 800; color: #0c3c2e; padding: 10px;" required>
-            <div class="field-error-msg" id="custOtpError" style="text-align: center;"></div>
-          </div>
-
-          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; margin-bottom: 14px;">
-            <span style="color: #5b6f65;" id="otpTimerDisplay">Resend in 30s</span>
-            <button type="button" id="resendOtpBtn" style="background: none; border: none; color: #0284c7; font-weight: 700; cursor: pointer;" disabled>Resend SMS</button>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-large btn-block" id="verifyOtpSubmitBtn" style="font-weight: 800; background: linear-gradient(135deg, #1d7057, #0c3c2e);">
-            ✓ Verify Code & Sign In
-          </button>
-        </form>
-      </div>
+      <div id="custGoogleAuthError" style="display: none; margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: rgba(239,68,68,0.2); color: #fecaca; font-size: 0.78rem;"></div>
     </div>
   </div>
 

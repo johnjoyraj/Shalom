@@ -1249,6 +1249,46 @@ document.addEventListener('DOMContentLoaded', () => {
   function initCustomerGoogleAuth() {
     if (typeof ShalomGoogleAuth === 'undefined' || typeof firebase === 'undefined' || !firebase.auth) return;
 
+    // Render Google Identity Services button directly on store.shalomconnect.in (avoids firebaseapp.com popup)
+    let gsiRetries = 0;
+    function renderCustomerGsiButton() {
+      const box = document.getElementById('custGsiButtonBox');
+      const fallbackBtn = document.getElementById('custGoogleSignInBtn');
+      if (!box) return;
+      if (typeof window.google === 'undefined' || !window.google.accounts || !window.google.accounts.id) {
+        if (gsiRetries++ < 25) {
+          setTimeout(renderCustomerGsiButton, 300);
+        } else if (fallbackBtn) {
+          fallbackBtn.style.display = 'flex';
+        }
+        return;
+      }
+      const clientId = localStorage.getItem('shalom_google_client_id') || '799568472830-4odid77nfbjb8ca1uac8ps97liccpi1r.apps.googleusercontent.com';
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async (response) => {
+          const errBox = document.getElementById('custGoogleAuthError');
+          if (errBox) errBox.style.display = 'none';
+          const user = await ShalomGoogleAuth.signInFirebaseWithGsiToken(response.credential);
+          if (!user && errBox) {
+            errBox.textContent = 'Could not complete Google Sign-In. Please try again.';
+            errBox.style.display = 'block';
+          }
+        },
+        auto_select: false
+      });
+      box.innerHTML = '';
+      window.google.accounts.id.renderButton(box, {
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'continue_with',
+        width: 300
+      });
+      if (fallbackBtn) fallbackBtn.style.display = 'none';
+    }
+    renderCustomerGsiButton();
+
     const triggerGoogleSignIn = async () => {
       const errBox = document.getElementById('custGoogleAuthError');
       if (errBox) errBox.style.display = 'none';
@@ -2393,19 +2433,6 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
 
     elements.closeCustLoginBtn?.addEventListener('click', closeCustomerLoginModal);
     elements.custLoginBackdrop?.addEventListener('click', closeCustomerLoginModal);
-
-    // Toggle SMS Fallback
-    document.getElementById('toggleSmsFallbackBtn')?.addEventListener('click', () => {
-      const smsBox = document.getElementById('smsFallbackContainer');
-      const toggleBtn = document.getElementById('toggleSmsFallbackBtn');
-      if (smsBox && smsBox.style.display === 'none') {
-        smsBox.style.display = 'block';
-        if (toggleBtn) toggleBtn.textContent = '▲ Hide SMS Verification';
-      } else if (smsBox) {
-        smsBox.style.display = 'none';
-        if (toggleBtn) toggleBtn.textContent = '📱 Prefer Google SMS verification instead? Click here';
-      }
-    });
 
     // Mobile Camera Barcode Scanner
     elements.btnMobileScan?.addEventListener('click', openMobileScanner);
