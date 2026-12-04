@@ -3,21 +3,31 @@
     ".read": false,
     ".write": false,
 
+    "approved_staff": {
+      ".read": "auth != null && auth.token.email == 'johnjoyraj@gmail.com'",
+      "$encodedEmail": {
+        ".read": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || $encodedEmail == auth.token.email.replace('.', ','))",
+        ".write": "auth != null && auth.token.email == 'johnjoyraj@gmail.com'",
+        ".validate": "newData.exists() ? newData.hasChildren(['email', 'active']) : true"
+      }
+    },
+
     "orders": {
-      ".read": true,
-      ".indexOn": ["submittedAt", "status", "phone"],
+      ".read": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)",
+      ".indexOn": ["submittedAt", "status", "phone", "customerUid"],
       "$orderId": {
-        ".write": true,
+        ".read": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true || data.child('customerUid').val() == auth.uid)",
+        ".write": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true || (!data.exists() && newData.child('customerUid').val() == auth.uid) || data.child('customerUid').val() == auth.uid)",
         ".validate": "newData.exists() ? newData.hasChildren(['orderId', 'status']) : true"
       }
     },
 
     "bills": {
-      ".read": true,
+      ".read": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)",
       ".indexOn": ["timestamp", "billNo", "phone"],
       "$billNo": {
-        ".write": "newData.exists()",
-        ".validate": "newData.hasChildren(['billNo'])"
+        ".write": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)",
+        ".validate": "newData.exists() ? newData.hasChildren(['billNo']) : true"
       }
     },
 
@@ -31,11 +41,12 @@
     },
 
     "customers": {
-      ".indexOn": ["phone"],
-      "$phone": {
-        ".read": true,
-        ".write": true,
-        ".validate": "newData.exists() ? newData.hasChildren(['phone']) : true"
+      ".read": "auth != null && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".indexOn": ["phone", "email"],
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || auth.token.email == 'johnjoyraj@gmail.com')",
+        ".write": "auth != null && (auth.uid == $uid || auth.token.email == 'johnjoyraj@gmail.com')",
+        ".validate": "newData.exists() ? (newData.hasChildren(['email']) || newData.hasChildren(['phone'])) : true"
       }
     },
 

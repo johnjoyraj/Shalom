@@ -1605,6 +1605,9 @@
         <span id="currentStaffNameDisplay">John Joy (Owner)</span>
         <span style="font-size: 0.7rem; opacity: 0.8;">▼</span>
       </button>
+      <button type="button" class="nav-link-btn" id="billingSignOutBtn" onclick="signOutBillingGoogle()" title="Sign out of Billing Counter" style="padding:6px 10px;font-size:0.78rem;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.4);color:#fecaca;">
+        <span>🔒 Sign Out</span>
+      </button>
     </div>
   </header>
 
@@ -2172,8 +2175,20 @@
         <button class="modal-close-btn" onclick="closeStaffModal()">×</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.85rem; color: var(--text-muted); text-align: center;">
-          Select your staff profile and enter your PIN / Password to access the billing counter. All bills and expenses you create will mention your name in the database.
+        <!-- Tier 2: Billing Staff Google Sign-In -->
+        <div style="background:rgba(16,185,129,0.1);border:1.5px solid rgba(52,211,153,0.4);border-radius:12px;padding:12px;margin-bottom:12px;text-align:center;">
+          <div style="font-size:0.78rem;color:#a7f3d0;font-weight:700;margin-bottom:8px;">
+            🔐 Approved Billing Staff &amp; Admin Sign-In
+          </div>
+          <button type="button" id="billingGoogleSignInBtn" class="btn-action" style="width:100%;justify-content:center;padding:11px 14px;background:#ffffff;color:#1f2937;border:1px solid #d1d5db;font-weight:800;border-radius:10px;gap:8px;" onclick="handleBillingGoogleSignIn()">
+            <span>G</span>
+            <span>Continue with Google</span>
+          </button>
+          <div id="billingGoogleAuthError" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#fca5a5;font-size:0.78rem;font-weight:700;"></div>
+        </div>
+
+        <p style="font-size: 0.82rem; color: var(--text-muted); text-align: center;">
+          Or select your local counter profile &amp; PIN:
         </p>
 
         <!-- Staff Profiles Grid -->
@@ -2365,6 +2380,7 @@
 
   <!-- Google Cloud Real-time Database Sync Handler -->
   <script src="js/cloud-sync.js"></script>
+  <script src="js/firebase-google-auth.js?v=20261204"></script>
   <script src="js/orders.js"></script>
   <script src="js/erp-core.js?v=20261208"></script>
   <script src="js/store-automations.js?v=20261204"></script>
@@ -2735,7 +2751,96 @@
       updateStaffFilterDropdown();
     }
 
+    let billingAccessUnsubscribe = null;
+
+    async function handleBillingGoogleSignIn() {
+      const errBox = document.getElementById('billingGoogleAuthError');
+      if (errBox) errBox.style.display = 'none';
+      if (typeof ShalomGoogleAuth === 'undefined') return;
+      try {
+        await ShalomGoogleAuth.signInWithGoogle();
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message || 'Google Sign-In failed.';
+          errBox.style.display = 'block';
+        }
+      }
+    }
+
+    async function signOutBillingGoogle() {
+      if (billingAccessUnsubscribe) {
+        billingAccessUnsubscribe();
+        billingAccessUnsubscribe = null;
+      }
+      activeStaff = null;
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      try {
+        if (typeof firebase !== 'undefined' && firebase.auth) {
+          await firebase.auth().signOut();
+        }
+      } catch (e) {}
+      openStaffModal();
+    }
+
+    function denyAndRedirectUnapproved(message) {
+      if (billingAccessUnsubscribe) {
+        billingAccessUnsubscribe();
+        billingAccessUnsubscribe = null;
+      }
+      activeStaff = null;
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      const errBox = document.getElementById('billingGoogleAuthError');
+      if (errBox) {
+        errBox.textContent = message;
+        errBox.style.display = 'block';
+      }
+      alert(message);
+      try {
+        if (typeof firebase !== 'undefined' && firebase.auth) {
+          firebase.auth().signOut().catch(() => {});
+        }
+      } catch (e) {}
+      window.location.replace('index.html');
+    }
+
+    function initBillingGoogleAuth() {
+      if (typeof firebase === 'undefined' || !firebase.auth || typeof ShalomGoogleAuth === 'undefined') return;
+      ShalomGoogleAuth.consumeRedirectResult().catch(() => {});
+      firebase.auth().onAuthStateChanged(async (user) => {
+        if (!user || !user.email) return;
+        const access = await ShalomGoogleAuth.checkBillingAccess(user.email);
+        if (!access.allowed) {
+          denyAndRedirectUnapproved('Access denied: Your email is not approved for billing');
+          return;
+        }
+        activeStaff = {
+          id: 'gstaff-' + user.uid,
+          name: access.name || user.displayName || user.email,
+          email: access.email,
+          role: access.role,
+          avatar: access.role === 'Admin' ? '👑' : '👤'
+        };
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
+        sessionStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
+        applyActiveStaffUI();
+        closeStaffModal();
+
+        if (billingAccessUnsubscribe) billingAccessUnsubscribe();
+        billingAccessUnsubscribe = ShalomGoogleAuth.watchBillingAccess(user.email, (stillAllowed) => {
+          if (!stillAllowed) {
+            denyAndRedirectUnapproved('Access denied: Your email is not approved for billing');
+          }
+        });
+      });
+    }
+
     async function checkStaffSession() {
+      initBillingGoogleAuth();
+      if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        return; // onAuthStateChanged handles Firebase Google user
+      }
       if (typeof ShalomERPCore !== 'undefined') {
         const res = await ShalomERPCore.verifyActiveStaffSession();
         if (res.valid) {
@@ -3540,6 +3645,7 @@
         // Stamping active staff attribution on database records
         staffName: activeStaff.name,
         staffId: activeStaff.id,
+        staffEmail: activeStaff.email || '',
         staffRole: activeStaff.role,
         createdByStaff: activeStaff.name,
         customerName: customerName,
@@ -4237,6 +4343,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
         // Staff attribution stamped on every expense
         staffName: activeStaff.name,
         staffId: activeStaff.id,
+        staffEmail: activeStaff.email || '',
         staffRole: activeStaff.role,
         createdByStaff: activeStaff.name
       };
@@ -4674,6 +4781,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
         time: now.toLocaleTimeString('en-IN'),
         staffName: activeStaff.name,
         staffId: activeStaff.id,
+        staffEmail: activeStaff.email || '',
         staffRole: activeStaff.role,
         createdByStaff: activeStaff.name,
         customerName: cust.name || 'Online Customer',

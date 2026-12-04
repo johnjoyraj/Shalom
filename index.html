@@ -784,6 +784,14 @@
         Welcome! Please sign in with your Name, Phone Number, and Delivery Address to access the store catalog and fast home delivery.
       </p>
 
+      <!-- Instant Google Sign-In / Sign-Up (Open for All Customers) -->
+      <div style="margin: 0 0 12px 0;">
+        <button type="button" id="gateGoogleSignInBtn" style="width: 100%; background: #ffffff; color: #1f2937; border: 1.5px solid #d1d5db; padding: 12px 18px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.08);">
+          <span style="font-weight:900;color:#4285F4;">G</span>
+          <span>Continue with Google</span>
+        </button>
+      </div>
+
       <!-- Instant WhatsApp Inbound Sign-In (Zero SMS cost) -->
       <div style="margin: 0 0 16px 0;">
         <button type="button" class="gate-wa-quick-btn" id="gateWaQuickBtn" style="width: 100%; background: linear-gradient(135deg, #25D366 0%, #128C7E 100%); color: #ffffff; border: none; padding: 13px 18px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 4px 15px rgba(37, 211, 102, 0.35); transition: transform 0.15s ease;">
@@ -881,6 +889,16 @@
   <div class="modal-backdrop" id="custLoginBackdrop"></div>
   <div class="modal-dialog" id="custLoginModal" style="max-width: 460px; padding: 0; overflow: hidden; border-radius: 20px; border: 1.5px solid rgba(37, 211, 102, 0.4);">
     <button type="button" class="modal-close-icon" id="closeCustLoginBtn" aria-label="Close modal" style="z-index: 10; top: 12px; right: 14px; background: rgba(0,0,0,0.25); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">✕</button>
+
+    <!-- Open Customer Google Sign-In / Sign-Up -->
+    <div style="background: linear-gradient(135deg, #06281e, #0c3c2e); padding: 18px 20px 14px; text-align: center; color: #fff;">
+      <div style="font-size: 0.78rem; color: var(--gold-light); font-weight: 700; margin-bottom: 8px;">⚡ Instant Customer Sign-In / Sign-Up</div>
+      <button type="button" id="custGoogleSignInBtn" style="width: 100%; background: #ffffff; color: #1f2937; border: none; padding: 12px 16px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+        <span style="font-weight:900;color:#4285F4;">G</span>
+        <span>Continue with Google</span>
+      </button>
+      <div id="custGoogleAuthError" style="display: none; margin-top: 8px; padding: 7px 10px; border-radius: 8px; background: rgba(239,68,68,0.2); color: #fecaca; font-size: 0.78rem;"></div>
+    </div>
 
     <!-- Main Container: WhatsApp Reverse Verification Card Mount -->
     <div id="waAuthModalHost">
@@ -1062,6 +1080,32 @@
     </div>
   </div>
 
+  <!-- =========================================================================
+       MODAL: ONE-TIME GOOGLE CUSTOMER PROFILE COMPLETION (WHATSAPP & ADDRESS)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="custGoogleCompleteBackdrop"></div>
+  <div class="modal-dialog" id="custGoogleCompleteModal" style="max-width: 440px; padding: 0; overflow: hidden; border-radius: 20px;">
+    <button type="button" class="modal-close-icon" id="closeCustCompleteBtn" aria-label="Close">✕</button>
+    <div style="background: linear-gradient(135deg, #06281e, #0c3c2e); color: #fff; padding: 18px 20px;">
+      <h3 style="margin: 0; font-size: 1.1rem;">🌴 Complete Your Delivery Profile</h3>
+      <p style="margin: 4px 0 0; font-size: 0.8rem; color: var(--gold-light);">Save your WhatsApp number &amp; Gorakhpur address once for 1-click orders.</p>
+    </div>
+    <form id="custGoogleCompleteForm" style="padding: 18px 20px;" onsubmit="return false;">
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="custCompletePhone" class="form-label">WhatsApp / Mobile Number <span class="req">*</span></label>
+        <input type="tel" id="custCompletePhone" class="input-control" placeholder="10-digit WhatsApp number" maxlength="10" required>
+      </div>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label for="custCompleteAddress" class="form-label">Delivery Address <span class="req">*</span></label>
+        <textarea id="custCompleteAddress" class="input-control" rows="3" placeholder="House/Flat No., Street, Landmark, Gorakhpur" required></textarea>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button type="submit" class="btn btn-primary" style="flex: 1;" id="saveCustCompleteBtn">Save Profile ✓</button>
+        <button type="button" class="btn btn-outline" id="skipCustCompleteBtn">Later</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -1147,6 +1191,7 @@
   <!-- Scripts -->
   <script src="js/html5-qrcode.min.js"></script>
   <script src="js/cloud-sync.js"></script>
+  <script src="js/firebase-google-auth.js?v=20261204"></script>
   <script src="js/whatsapp-auth.js"></script>
   <script src="js/orders.js"></script>
   <script src="js/products.js?v=20261202"></script>

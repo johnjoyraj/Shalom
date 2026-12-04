@@ -1889,6 +1889,9 @@
       <!-- Admin-Only Urgent Human Interference & Reminder Center -->
       <section id="adminUrgentCenterHost" aria-label="Admin Urgent Human Interference and Reminder Center"></section>
 
+      <!-- Admin-Only Billing Staff Google Authorization (Max 3 Approved Emails) -->
+      <section id="adminBillingStaffHost" aria-label="Billing Staff Access Management"></section>
+
       <!-- ====================================================================
            1. EXECUTIVE KPI CARDS (THE TOP 4 TOTALS)
            - Pending Bills Total
@@ -2545,6 +2548,13 @@
   </div>
 
 
+  <!-- Firebase SDK (v9 Compat) & 3-Tier Google Auth -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="js/cloud-sync.js"></script>
+  <script src="js/firebase-google-auth.js?v=20261204"></script>
+
   <!-- Product Catalog & Admin-Only ERP Engines -->
   <script src="js/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -2834,6 +2844,11 @@
               };
               localStorage.setItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY, JSON.stringify(sessionData));
               sessionStorage.setItem("shalom_erp_auth_session", JSON.stringify(sessionData));
+              if (typeof ShalomGoogleAuth !== "undefined") {
+                ShalomGoogleAuth.signInFirebaseWithGsiToken(response.credential).then(() => {
+                  renderBillingStaffAccessCard();
+                }).catch(() => {});
+              }
               unlockDashboardInterface();
             } else if (errorBox) {
               errorBox.innerHTML = "<strong>❌ Access Denied:</strong> Only authorized Admin account (johnjoyraj@gmail.com) is permitted.";
@@ -2865,6 +2880,9 @@
 
       // Load all data
       triggerManualCloudSync();
+      if (typeof renderBillingStaffAccessCard === "function") {
+        renderBillingStaffAccessCard();
+      }
     }
 
     function handleAdminLogin(event) {
@@ -2911,7 +2929,100 @@
         if (window.google && window.google.accounts && window.google.accounts.id) {
           window.google.accounts.id.disableAutoSelect();
         }
+        try {
+          if (typeof firebase !== "undefined" && firebase.auth) {
+            firebase.auth().signOut().catch(() => {});
+          }
+        } catch (e) {}
         showAdminLockScreen();
+      }
+    }
+
+    // ========================================================================
+    // BILLING STAFF ACCESS (MAX 3 APPROVED GOOGLE EMAILS)
+    // ========================================================================
+    async function renderBillingStaffAccessCard() {
+      const host = document.getElementById("adminBillingStaffHost");
+      if (!host || typeof ShalomGoogleAuth === "undefined") return;
+
+      let staffList = [];
+      let loadError = "";
+      try {
+        staffList = await ShalomGoogleAuth.listApprovedStaff();
+      } catch (e) {
+        loadError = e && e.message ? e.message : "Could not load approved staff from Firebase.";
+      }
+
+      const activeStaffList = staffList.filter(s => s.active);
+      const rowsHtml = staffList.length
+        ? staffList.map(s => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(212,175,55,0.25);">
+              <div>
+                <div style="font-weight:800;font-size:0.9rem;color:#fff;">
+                  ${escapeHtml(s.name || s.email)}
+                  <span style="margin-left:6px;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:800;background:${s.active ? '#dcfce7' : '#fee2e2'};color:${s.active ? '#166534' : '#991b1b'};">
+                    ${s.active ? 'ACTIVE' : 'REVOKED'}
+                  </span>
+                </div>
+                <div style="font-size:0.78rem;color:#a7f3d0;">${escapeHtml(s.email)}</div>
+              </div>
+              <button type="button" class="hero-btn" style="padding:6px 12px;font-size:0.78rem;background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);color:#fca5a5;" onclick="handleRevokeBillingStaff('${escapeHtml(s.key)}', '${escapeHtml(s.email)}')">
+                🗑️ Remove / Revoke
+              </button>
+            </div>
+          `).join("")
+        : `<div style="font-size:0.82rem;color:#94a3b8;padding:8px 0;">No billing staff emails approved yet. Add up to 3 Gmail addresses below.</div>`;
+
+      host.innerHTML = `
+        <div class="erp-card" style="border:1.5px solid rgba(56,189,248,0.45);background:linear-gradient(160deg, rgba(6,40,30,0.92), rgba(2,18,11,0.98));margin-bottom:20px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+            <div>
+              <h3 class="erp-card-title" style="margin-bottom:4px;color:#7dd3fc;">👥 Billing Staff Access (Max ${ShalomGoogleAuth.MAX_APPROVED_STAFF})</h3>
+              <p style="font-size:0.8rem;color:#cbd5e1;margin:0;">Approve up to 3 staff Google/Gmail accounts to access <code>billing.html</code>. Revoking an email immediately blocks access.</p>
+            </div>
+            <span style="background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;padding:4px 12px;border-radius:999px;font-size:0.78rem;font-weight:800;">
+              ${activeStaffList.length} / ${ShalomGoogleAuth.MAX_APPROVED_STAFF} Active
+            </span>
+          </div>
+
+          ${loadError ? `<div style="padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.15);color:#fca5a5;font-size:0.8rem;margin-bottom:10px;">⚠️ ${escapeHtml(loadError)}</div>` : ''}
+
+          <form onsubmit="handleApproveBillingStaff(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+            <input type="email" id="adminApproveStaffEmail" class="auth-input" style="padding:9px 12px;font-size:0.84rem;flex:2;min-width:210px;" placeholder="Staff Google / Gmail address" required>
+            <input type="text" id="adminApproveStaffName" class="auth-input" style="padding:9px 12px;font-size:0.84rem;flex:1;min-width:150px;" placeholder="Staff Name (optional)">
+            <button type="submit" class="hero-btn primary" style="padding:9px 16px;font-size:0.84rem;" ${activeStaffList.length >= ShalomGoogleAuth.MAX_APPROVED_STAFF ? 'disabled title="Max 3 active staff reached"' : ''}>
+              ✅ Approve Staff Email
+            </button>
+          </form>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${rowsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    async function handleApproveBillingStaff(e) {
+      e.preventDefault();
+      const emailEl = document.getElementById("adminApproveStaffEmail");
+      const nameEl = document.getElementById("adminApproveStaffName");
+      try {
+        await ShalomGoogleAuth.approveBillingStaff(emailEl.value, nameEl.value);
+        emailEl.value = "";
+        nameEl.value = "";
+        await renderBillingStaffAccessCard();
+      } catch (err) {
+        alert(err.message || "Could not approve staff email.");
+      }
+    }
+
+    async function handleRevokeBillingStaff(encodedKey, email) {
+      if (!confirm(`Revoke billing access for ${email}? They will be immediately blocked from billing.html.`)) return;
+      try {
+        await ShalomGoogleAuth.revokeBillingStaff(encodedKey);
+        await renderBillingStaffAccessCard();
+      } catch (err) {
+        alert(err.message || "Could not revoke staff email.");
       }
     }
 

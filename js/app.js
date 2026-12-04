@@ -146,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try { renderCategories(); } catch (e) { console.warn('Categories error', e); }
     try { renderProducts(); } catch (e) { console.warn('Products error', e); }
     try { renderCustomerAuthUI(); } catch (e) { console.warn('Customer auth UI error', e); }
+    try { initCustomerGoogleAuth(); } catch (e) { console.warn('Customer Google Auth error', e); }
     // Do NOT show sign-in gate on page load; sign-in/sign-up is triggered on Checkout
     try { bindEvents(); } catch (e) { console.warn('Bind events error', e); }
     try { initCampaignAndStoreInfo(); } catch (e) { console.warn('Campaign/StoreInfo error', e); }
@@ -1111,6 +1112,11 @@ document.addEventListener('DOMContentLoaded', () => {
         window.ShalomAndroidBridge.clearCustomerProfile();
       } catch (e) {}
     }
+    try {
+      if (typeof firebase !== 'undefined' && firebase.auth) {
+        firebase.auth().signOut().catch(() => {});
+      }
+    } catch (e) {}
     renderCustomerAuthUI();
     checkAndEnforceCustomerAccessGate();
     showToast('You have signed out.', 'info');
@@ -1175,10 +1181,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const container = document.getElementById('customerAuthContainer');
       if (!container) return;
       const session = getCustomerSession();
-      if (session && session.name && session.phone) {
+      if (session && (session.name || session.email) && (session.phone || session.uid)) {
+        const avatarImg = session.photoURL
+          ? `<img src="${escapeHtml(session.photoURL)}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover;">`
+          : '👤';
+        const subLabel = session.phone ? ` (${escapeHtml(session.phone)})` : (session.email ? ` (${escapeHtml(session.email)})` : '');
         container.innerHTML = `
           <div class="customer-logged-pill" style="background: #062b1e; color: #ffffff; border: 1px solid rgba(212,175,55,0.55); padding: 5px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem;" title="Signed in as ${escapeHtml(session.name)}">
-            <span style="color: #ffffff;">👤 <strong style="color: #f4df91;">${escapeHtml(session.name)}</strong> (${escapeHtml(session.phone)})</span>
+            <span style="color: #ffffff; display:inline-flex; align-items:center; gap:5px;">${avatarImg} <strong style="color: #f4df91;">${escapeHtml(session.name)}</strong>${subLabel}</span>
             <button type="button" class="customer-edit-btn" id="editProfileBtn" title="Edit your delivery address or contact info">✏️ Edit</button>
             <button type="button" class="customer-logout-btn" id="logoutCustBtn" title="Sign out from this device">Logout</button>
           </div>
@@ -1188,7 +1198,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         container.innerHTML = `
           <button type="button" class="nav-link-btn" id="customerLoginBtn" style="font-weight: 700;">
-            <span>💬 Sign In with WhatsApp</span>
+            <span>👤 Sign In</span>
           </button>
         `;
         document.getElementById('customerLoginBtn')?.addEventListener('click', () => {
@@ -1259,6 +1269,102 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.custLoginModal?.classList.remove('open');
     elements.custLoginBackdrop?.classList.remove('visible');
     document.body.style.overflow = '';
+  }
+
+  function initCustomerGoogleAuth() {
+    if (typeof ShalomGoogleAuth === 'undefined' || typeof firebase === 'undefined' || !firebase.auth) return;
+
+    const triggerGoogleSignIn = async () => {
+      const errBox = document.getElementById('custGoogleAuthError');
+      if (errBox) errBox.style.display = 'none';
+      try {
+        await ShalomGoogleAuth.signInWithGoogle();
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message || 'Google Sign-In failed. Please try again.';
+          errBox.style.display = 'block';
+        }
+      }
+    };
+
+    document.getElementById('custGoogleSignInBtn')?.addEventListener('click', triggerGoogleSignIn);
+    document.getElementById('gateGoogleSignInBtn')?.addEventListener('click', triggerGoogleSignIn);
+
+    const completeModal = document.getElementById('custGoogleCompleteModal');
+    const completeBackdrop = document.getElementById('custGoogleCompleteBackdrop');
+    const closeCompleteModal = () => {
+      completeModal?.classList.remove('open');
+      completeBackdrop?.classList.remove('visible');
+    };
+    document.getElementById('closeCustCompleteBtn')?.addEventListener('click', closeCompleteModal);
+    document.getElementById('skipCustCompleteBtn')?.addEventListener('click', closeCompleteModal);
+
+    document.getElementById('custGoogleCompleteForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const phone = (document.getElementById('custCompletePhone')?.value || '').replace(/\D/g, '').slice(-10);
+      const address = (document.getElementById('custCompleteAddress')?.value || '').trim();
+      if (phone.length !== 10 || !address) {
+        showToast('Please enter a valid 10-digit WhatsApp number and delivery address.', 'error');
+        return;
+      }
+      const user = firebase.auth().currentUser;
+      if (user) {
+        try {
+          await ShalomGoogleAuth.updateCustomerProfile(user.uid, { phone, address });
+        } catch (err) {
+          console.warn('Could not update /customers/{uid}:', err);
+        }
+      }
+      const cur = getCustomerSession() || {};
+      const updated = { ...cur, phone, address, isVerified: true };
+      try { localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(updated)); } catch (err) {}
+      renderCustomerAuthUI();
+      populateBillingFields(updated);
+      closeCompleteModal();
+      showToast('Profile saved! Ready for 1-click checkout.', 'success');
+    });
+
+    ShalomGoogleAuth.consumeRedirectResult().catch(() => {});
+
+    firebase.auth().onAuthStateChanged(async (user) => {
+      if (!user) return;
+      try {
+        const profile = await ShalomGoogleAuth.ensureCustomerProfile(user);
+        if (!profile) return;
+        const session = {
+          uid: user.uid,
+          name: profile.name || user.displayName || 'Customer',
+          email: profile.email || user.email || '',
+          photoURL: profile.photoURL || user.photoURL || '',
+          phone: profile.phone || '',
+          address: profile.address || '',
+          isVerified: true,
+          signedInAt: new Date().toISOString()
+        };
+        try { localStorage.setItem(CUSTOMER_SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+        renderCustomerAuthUI();
+        populateBillingFields(session);
+        checkAndEnforceCustomerAccessGate();
+        closeCustomerLoginModal();
+
+        if ((!session.phone || !session.address) && !sessionStorage.getItem('shalom_cust_prompted_' + user.uid)) {
+          sessionStorage.setItem('shalom_cust_prompted_' + user.uid, '1');
+          const pEl = document.getElementById('custCompletePhone');
+          const aEl = document.getElementById('custCompleteAddress');
+          if (pEl) pEl.value = session.phone || '';
+          if (aEl) aEl.value = session.address || '';
+          completeModal?.classList.add('open');
+          completeBackdrop?.classList.add('visible');
+        }
+
+        if (pendingCheckoutAfterLogin) {
+          pendingCheckoutAfterLogin = false;
+          openBillingCheckoutView();
+        }
+      } catch (err) {
+        console.warn('[CustomerGoogleAuth] Profile sync warning:', err);
+      }
+    });
   }
 
   async function handleCustRequestOtp(e) {
@@ -1904,6 +2010,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!activeOrder) return;
 
     const generatedUtr = utrNumber || `UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`;
+    const fbUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+    if (fbUser && fbUser.uid) {
+      activeOrder.customerUid = fbUser.uid;
+    }
     activeOrder.payment.status = "AWAITING_STORE_CONFIRMATION";
     activeOrder.payment.utr = generatedUtr;
     activeOrder.payment.paidAt = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
