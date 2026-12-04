@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+Disallow: /billing.html
+Disallow: /inventory.html
+Disallow: /dashboard.html
+Disallow: /saas/
+Disallow: /webhook/
+
+Sitemap: https://store.shalomconnect.in/sitemap.xml

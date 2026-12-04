@@ -3,9 +3,68 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shalom Kerala Stores - Authentic Kerala Food, Church Articles & Stationery | Gorakhpur, UP</title>
-  <meta name="description" content="Shalom Kerala Stores in Gorakhpur, Uttar Pradesh. Shop authentic Kerala food items, Church devotional articles, and stationery. Doorstep delivery up to 5 Km (₹50), up to 10 Km (₹100), and free in-store pickup. Pay via UPI to 7379325499@ybl.">
-  <meta name="keywords" content="Shalom Kerala Stores, Gorakhpur, Kerala Store Gorakhpur, Banana Chips, Spices, Church Articles, Bibles Gorakhpur, 7379325499@ybl">
+  <title>Shalom Kerala Stores, Gorakhpur — Authentic Kerala Groceries, Seafood &amp; Devotional Items | Open 10 AM – 8:30 PM</title>
+  <meta name="description" content="Shalom Kerala Stores, Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur (273004). Open Mon–Sat 10:00 AM – 8:30 PM continuously. 1,280+ Kerala products, fresh sea fish &amp; kappa Fri–Sat. Free pickup or delivery ₹50 (5 km) / ₹100 (10 km). Call/WhatsApp +91 73793 25499. UPI: 7379325499@ybl.">
+  <meta name="keywords" content="Shalom Kerala Stores, Gorakhpur, Kerala Store Gorakhpur, Basharatpur, Kerala Rice, Eastern Masala, Coconut Oil, Fresh Sea Fish Gorakhpur, Kappa, Banana Chips, Church Articles, Bibles Gorakhpur, 7379325499@ybl">
+  <link rel="canonical" href="https://store.shalomconnect.in/">
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Shalom Kerala Stores">
+  <meta property="og:title" content="Shalom Kerala Stores, Gorakhpur — Now Open All Day (10:00 AM – 8:30 PM)">
+  <meta property="og:description" content="1,280+ authentic Kerala groceries, masalas, coconut oil, fresh Friday–Saturday sea fish &amp; kappa, kasavu mundu, and Bibles. Opposite Chaturvedi Cancer Hospital, Basharatpur, Gorakhpur. Call/WhatsApp +91 73793 25499.">
+  <meta property="og:url" content="https://store.shalomconnect.in/">
+  <meta property="og:image" content="https://store.shalomconnect.in/images/hero.jpg">
+  <meta property="og:locale" content="en_IN">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Shalom Kerala Stores, Gorakhpur — Open Mon–Sat 10 AM – 8:30 PM">
+  <meta name="twitter:description" content="Authentic Kerala groceries, fresh Fri–Sat sea fish &amp; kappa, church articles &amp; Bibles in Basharatpur, Gorakhpur. Call/WhatsApp +91 73793 25499.">
+  <meta name="twitter:image" content="https://store.shalomconnect.in/images/hero.jpg">
+
+  <!-- Local SEO: GroceryStore Schema.org JSON-LD -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "GroceryStore",
+    "name": "Shalom Kerala Stores",
+    "description": "Authentic Kerala groceries, rice, spices, coconut oil, fresh Friday–Saturday sea fish, tapioca (kappa), Kerala bananas, kasavu mundu, cookware, and Christian devotional items/Bibles in Gorakhpur.",
+    "url": "https://store.shalomconnect.in",
+    "telephone": "+91-73793-25499",
+    "email": "shalomkeralagkp@gmail.com",
+    "image": "https://store.shalomconnect.in/images/hero.jpg",
+    "priceRange": "₹₹",
+    "paymentAccepted": "Cash, UPI, Razorpay",
+    "currenciesAccepted": "INR",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur",
+      "addressLocality": "Gorakhpur",
+      "addressRegion": "UP",
+      "postalCode": "273004",
+      "addressCountry": "IN"
+    },
+    "openingHoursSpecification": [
+      {
+        "@type": "OpeningHoursSpecification",
+        "dayOfWeek": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday"
+        ],
+        "opens": "10:00",
+        "closes": "20:30"
+      }
+    ],
+    "sameAs": [
+      "https://wa.me/917379325499"
+    ]
+  }
+  </script>
   
   <!-- Android App & PWA Settings -->
   <meta name="theme-color" content="#062b1e">
@@ -27,6 +86,29 @@
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
+
+  <!-- Top Announcement Bar -->
+  <div class="top-ticker-bar" id="topAnnouncementBar" role="region" aria-label="Store Hours and Quick Contact">
+    <div class="ticker-content">
+      <div class="ticker-left">
+        <span class="live-status-pill status-pill-open" id="liveStoreStatusPill">● Open Now • 10:00 AM – 8:30 PM</span>
+        <span class="ticker-hours-text">
+          <strong>Mon–Sat:</strong> 10:00 AM – 8:30 PM (No Break) &bull; <strong>Sun:</strong> Closed (Urgent Call)
+        </span>
+      </div>
+      <div class="ticker-right">
+        <a href="tel:+917379325499" class="ticker-link ticker-phone-link">📞 +91 73793 25499</a>
+        <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20place%20an%20order." target="_blank" rel="noopener noreferrer" class="ticker-link ticker-wa-btn">💬 WhatsApp Order</a>
+        <button type="button" class="ticker-info-btn" id="openStoreInfoBtn" aria-label="View Store Info and Timings">🕒 Store Info</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Automatic Sunday Urgent Call Banner (shown automatically on Sundays IST or Admin Force Closed) -->
+  <div class="sunday-urgent-banner" id="sundayUrgentBanner" style="display: none;" role="alert">
+    <span>🕒 <strong>Closed Today (Sunday)</strong> • Urgent Purchases? Call <strong>+91 73793 25499</strong></span>
+    <a href="tel:+917379325499" class="sunday-call-btn">📞 1-Tap Urgent Call</a>
+  </div>
 
   <!-- Site Header -->
   <header class="site-header">
@@ -55,6 +137,13 @@
 
       <!-- Header Actions -->
       <nav class="header-actions" aria-label="Customer Navigation">
+        <a href="tel:+917379325499" class="nav-link-btn header-call-pill" title="Call Shalom Kerala Stores">
+          <span>📞 Call</span>
+        </a>
+        <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20place%20an%20order." target="_blank" rel="noopener noreferrer" class="nav-link-btn header-wa-pill" title="Order on WhatsApp">
+          <span>💬 WhatsApp</span>
+        </a>
+
         <!-- Customer Sign-In / Profile -->
         <div id="customerAuthContainer">
           <button type="button" class="nav-link-btn" id="customerLoginBtn">
@@ -114,6 +203,107 @@
        VIEW 1: CATALOG & SHOPPING
        ========================================================================= -->
   <main id="catalogView">
+
+    <!-- Dismissible Campaign Promo Banner -->
+    <div class="campaign-promo-banner" id="campaignPromoBanner" role="region" aria-label="Store Campaign Announcement">
+      <div class="campaign-promo-inner">
+        <div class="campaign-promo-badge">🌴 NOW OPEN ALL DAY</div>
+        <div class="campaign-promo-text">
+          <strong>Mon–Sat: 10:00 AM – 8:30 PM</strong> (No Afternoon Break!) &bull; Fresh Sea Fish, Kappa &amp; Kerala Bananas every <strong>Fri &amp; Sat</strong> &bull; <a href="#offers" class="campaign-promo-link" id="promoViewOffersLink">See Store Highlights ↓</a>
+        </div>
+        <div class="campaign-promo-actions">
+          <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20order." target="_blank" rel="noopener noreferrer" class="promo-mini-wa">💬 WhatsApp</a>
+          <a href="tel:+917379325499" class="promo-mini-call">📞 Call</a>
+          <button type="button" class="campaign-promo-close" id="dismissPromoBannerBtn" aria-label="Dismiss promo banner" title="Dismiss">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated Campaign Landing Section (#offers / /campaign) -->
+    <section id="offers" class="campaign-landing-section" aria-label="Shalom Kerala Stores Campaign Offers & Timings">
+      <div class="campaign-hero-card">
+        <div class="campaign-hero-top">
+          <div class="campaign-hero-copy">
+            <div class="campaign-eyebrow">
+              <span>🌴 OFFICIAL STOREFRONT • BASHARATPUR, GORAKHPUR</span>
+              <span class="campaign-live-pill" id="campaignLiveStatusPill">● Open Mon–Sat 10:00 AM – 8:30 PM</span>
+            </div>
+            <h1 class="campaign-headline">Shalom Kerala Stores, Gorakhpur — Now Open All Day (10:00 AM – 8:30 PM)</h1>
+            <p class="campaign-subtext">
+              Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur, UP – 273004.
+              Open continuously Monday to Saturday with <strong>no afternoon break</strong>.
+            </p>
+
+            <div class="campaign-cta-row">
+              <a href="#productsCatalogSection" class="btn campaign-btn-primary" id="campaignBrowseBtn">
+                🛒 Browse Catalog
+              </a>
+              <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20place%20an%20order." target="_blank" rel="noopener noreferrer" class="btn campaign-btn-whatsapp">
+                💬 Order on WhatsApp
+              </a>
+              <a href="tel:+917379325499" class="btn campaign-btn-call">
+                📞 Call Now (+91 73793 25499)
+              </a>
+            </div>
+          </div>
+
+          <div class="campaign-hours-card">
+            <div class="hours-card-title">🕒 Store Timings &amp; Quick Info</div>
+            <div class="hours-row">
+              <span>Monday – Saturday</span>
+              <strong>10:00 AM – 8:30 PM</strong>
+            </div>
+            <div class="hours-note">Open continuously — no afternoon break</div>
+            <div class="hours-row hours-row-sunday">
+              <span>Sunday</span>
+              <strong>Closed</strong>
+            </div>
+            <div class="hours-urgent-note">
+              Urgent purchases available by phone call: <a href="tel:+917379325499">+91 73793 25499</a>
+            </div>
+            <div class="hours-upi-pill">
+              <span>⚡ Official UPI: <strong>7379325499@ybl</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Key Highlights Grid -->
+        <div class="campaign-highlights-grid">
+          <article class="campaign-highlight-card">
+            <div class="highlight-icon">🛍️</div>
+            <h3>1,280+ Authentic Kerala Products</h3>
+            <p>
+              Across 18 categories: Pavizham, Nirmal, Amma &amp; Double Horse rice; Eastern, Double Horse, Aachi, Shakti, Nirapara &amp; Quality masalas; pure coconut oil, gingelly oil, jaggery, Tasty Nibbles pickles, Elite cakes, kasavu mundu, Kerala set sarees, cookware, and Christian devotional items/Bibles.
+            </p>
+          </article>
+
+          <article class="campaign-highlight-card highlight-fresh">
+            <div class="highlight-icon">🐟</div>
+            <h3>Fresh Friday &amp; Saturday Arrivals</h3>
+            <p>
+              Fresh sea fish, tapioca (kappa), and Kerala bananas every <strong>Friday &amp; Saturday</strong>.
+              <span class="highlight-emphasis">Note: Bulk orders require 1 week advance notice.</span>
+            </p>
+          </article>
+
+          <article class="campaign-highlight-card">
+            <div class="highlight-icon">🛵</div>
+            <h3>Pickup &amp; Gorakhpur Delivery</h3>
+            <p>
+              <strong>Free store pickup</strong> at Basharatpur, or local home delivery (<strong>₹50 up to 5 km</strong> / <strong>₹100 up to 10 km</strong>) with instant UPI payment (<code>7379325499@ybl</code>).
+            </p>
+          </article>
+
+          <article class="campaign-highlight-card">
+            <div class="highlight-icon">📞</div>
+            <h3>Sunday Urgent Support</h3>
+            <p>
+              Closed on Sundays for regular walk-ins, but urgent purchases are available by phone call: <a href="tel:+917379325499" class="highlight-tel-link">+91 73793 25499</a>.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
 
     <!-- Shop by Category Visual Strip -->
     <section class="shop-by-category-section" aria-label="Shop by Category" style="margin-top: 18px;">
@@ -211,8 +401,8 @@
                   <div class="radio-left">
                     <input type="radio" name="checkoutDelivery" value="pickup" checked>
                     <div>
-                      <div class="delivery-name">🏬 Pick from Store (Chargawan, Gorakhpur)</div>
-                      <div class="delivery-sub">Collect directly at Shalom Kerala Stores counter</div>
+                      <div class="delivery-name">🏬 Pick from Store (Basharatpur, Gorakhpur)</div>
+                      <div class="delivery-sub">Opposite Chaturvedi Cancer Hospital, Medical College Road</div>
                     </div>
                   </div>
                   <div class="delivery-price free-text">FREE</div>
@@ -286,6 +476,16 @@
               </div>
             </div>
 
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 700; color: #0c3c2e; cursor: pointer;">
+                <input type="checkbox" id="checkoutBulkOrderCheck" onchange="document.getElementById('checkoutBulkAlert').style.display = this.checked ? 'block' : 'none';">
+                <span>📦 Mark as Bulk Order (Events / Catering / Wholesale)</span>
+              </label>
+              <div id="checkoutBulkAlert" style="display: none; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; font-size: 0.82rem; font-weight: 700;">
+                ⚠️ <strong>7-Day Advance Notice Required:</strong> Bulk orders (including fresh sea fish, kappa &amp; Kerala bananas) require 1 week advance notice for preparation &amp; fresh stock allocation.
+              </div>
+            </div>
+
             <button type="submit" class="btn btn-primary btn-large btn-block" id="payUpiBtn">
               Proceed to Payment (Razorpay / UPI) →
             </button>
@@ -321,8 +521,16 @@
           </div>
 
           <div class="store-address-box-sidebar">
-            <div class="store-pin-title">🏬 Store Address:</div>
-            <p>Shalom Kerala Stores, Chargawan, Near Little Flower School, Medical College Road, Gorakhpur, UP - 273013</p>
+            <div class="store-pin-title">🏬 Store Address &amp; Timings:</div>
+            <p>Shalom Kerala Stores, Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur, UP – 273004</p>
+            <p style="margin-top: 6px; font-size: 0.8rem;">
+              <strong>Mon–Sat:</strong> 10:00 AM – 8:30 PM (No Break)<br>
+              <strong>Sunday:</strong> Closed (Urgent Call: <a href="tel:+917379325499" style="color: var(--emerald-700); font-weight: 700; text-decoration: underline;">+91 73793 25499</a>)
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+              <a href="tel:+917379325499" class="btn btn-outline btn-sm" style="padding: 6px 10px; font-size: 0.78rem;">📞 Call Store</a>
+              <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20have%20a%20question%20about%20my%20order." target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm" style="padding: 6px 10px; font-size: 0.78rem; background: #16a34a; color: #fff; border-color: #16a34a;">💬 WhatsApp Order</a>
+            </div>
           </div>
         </aside>
 
@@ -803,6 +1011,57 @@
     </form>
   </div>
 
+  <!-- =========================================================================
+       MODAL: STORE INFO, TIMINGS & CONTACT
+       ========================================================================= -->
+  <div class="modal-backdrop" id="storeInfoBackdrop"></div>
+  <div class="modal-dialog" id="storeInfoModal" style="max-width: 520px; padding: 0; overflow: hidden; border-radius: 20px;">
+    <button type="button" class="modal-close-icon" id="closeStoreInfoBtn" aria-label="Close Store Info" style="z-index: 10; top: 12px; right: 14px; background: rgba(255,255,255,0.2); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">✕</button>
+    <div class="store-info-modal-header">
+      <div style="font-size: 2rem; margin-bottom: 4px;">🌴</div>
+      <h3 style="font-family: var(--font-serif); font-size: 1.25rem; color: #fff; margin: 0;">SHALOM KERALA STORES</h3>
+      <p style="font-size: 0.8rem; color: var(--gold-light); margin: 4px 0 0 0;">Official Storefront • Gorakhpur, UP</p>
+    </div>
+    <div class="store-info-modal-body">
+      <div class="store-info-block">
+        <div class="store-info-label">📍 Store Address</div>
+        <div class="store-info-val">
+          Opposite Chaturvedi Cancer Hospital, Medical College Road,<br>
+          Basharatpur, Gorakhpur, Uttar Pradesh – 273004
+        </div>
+      </div>
+
+      <div class="store-info-block">
+        <div class="store-info-label">🕒 Operating Hours</div>
+        <div class="store-info-val">
+          <strong>Monday – Saturday:</strong> 10:00 AM – 8:30 PM <span class="badge-continuous">No Afternoon Break</span><br>
+          <strong>Sunday:</strong> Closed <em>(Urgent purchases available by phone call: <a href="tel:+917379325499" style="color: var(--emerald-700); font-weight: 700; text-decoration: underline;">+91 73793 25499</a>)</em>
+        </div>
+      </div>
+
+      <div class="store-info-block">
+        <div class="store-info-label">🐟 Fresh Friday &amp; Saturday Arrivals</div>
+        <div class="store-info-val">
+          Fresh sea fish, tapioca (kappa), and Kerala bananas every Friday &amp; Saturday.<br>
+          <em>Note: Bulk orders require 1 week advance notice.</em>
+        </div>
+      </div>
+
+      <div class="store-info-block">
+        <div class="store-info-label">🛵 Pickup, Delivery &amp; UPI</div>
+        <div class="store-info-val">
+          Free Store Pickup (Basharatpur) &bull; Delivery: <strong>₹50</strong> (up to 5 km) / <strong>₹100</strong> (up to 10 km)<br>
+          Official UPI: <strong>7379325499@ybl</strong> &bull; Web: <a href="https://store.shalomconnect.in" style="color: var(--emerald-700); text-decoration: underline;">store.shalomconnect.in</a>
+        </div>
+      </div>
+
+      <div class="store-info-modal-actions">
+        <a href="tel:+917379325499" class="btn campaign-btn-call" style="flex: 1; text-align: center;">📞 Call +91 73793 25499</a>
+        <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20place%20an%20order." target="_blank" rel="noopener noreferrer" class="btn campaign-btn-whatsapp" style="flex: 1; text-align: center;">💬 Order on WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -851,15 +1110,22 @@
         </div>
 
         <div class="footer-col">
-          <h4>Store Location</h4>
+          <h4>Store Location &amp; Timings</h4>
           <p>
             <strong>Shalom Kerala Stores</strong><br>
-            Chargawan, Near Little Flower School,<br>
-            Medical College Road, Gorakhpur,<br>
-            Uttar Pradesh - 273013, India.<br><br>
-            📞 Phone / UPI: <strong>+91 73793 25499</strong><br>
+            Opposite Chaturvedi Cancer Hospital,<br>
+            Medical College Road, Basharatpur,<br>
+            Gorakhpur, Uttar Pradesh – 273004, India.<br><br>
+            🕒 <strong>Mon–Sat:</strong> 10:00 AM – 8:30 PM (No Break)<br>
+            🕒 <strong>Sunday:</strong> Closed (Urgent Call Available)<br>
+            📞 Phone / UPI: <a href="tel:+917379325499" style="color: var(--gold-light); font-weight: 700; text-decoration: underline;">+91 73793 25499</a><br>
+            🌐 Web: <a href="https://store.shalomconnect.in" style="color: var(--gold-light); text-decoration: underline;">store.shalomconnect.in</a><br>
             ✉️ Email: <strong>shalomkeralagkp@gmail.com</strong>
           </p>
+          <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="tel:+917379325499" class="footer-cta-pill footer-cta-call">📞 Call Now</a>
+            <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20order." target="_blank" rel="noopener noreferrer" class="footer-cta-pill footer-cta-wa">💬 Order on WhatsApp</a>
+          </div>
         </div>
 
       </div>
@@ -887,6 +1153,7 @@
   <script src="js/cart.js?v=20261202"></script>
   <script src="js/upi.js?v=20261202"></script>
   <script src="js/billing.js?v=20261202"></script>
+  <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/app.js?v=20261203"></script>
 
   <!-- Register PWA Service Worker for Offline & Android Installation -->

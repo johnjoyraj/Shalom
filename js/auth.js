@@ -299,14 +299,11 @@ const SHALOM_AUTH = {
 
         <!-- Method 1: Instant Admin PIN Unlock (Hassle-free) -->
         <form class="auth-pin-form" id="authPinForm" onsubmit="return false;">
-          <input type="password" id="authPinInput" class="auth-pin-input" placeholder="Admin PIN (Default: 7379)" maxlength="16" autofocus autocomplete="current-password">
+          <input type="password" id="authPinInput" class="auth-pin-input" placeholder="Enter Admin PIN" maxlength="16" autofocus autocomplete="current-password">
           <button type="submit" id="authPinSubmitBtn" class="auth-pin-btn">
             Unlock 🔓
           </button>
         </form>
-        <div style="font-size: 0.72rem; color: #8ba99b; margin-top: 6px;">
-          🔑 Default Master PIN: <strong>7379</strong>
-        </div>
 
         <!-- Method 2: Instant Inbound WhatsApp Verification -->
         <div style="margin-top: 14px;">
@@ -375,7 +372,7 @@ const SHALOM_AUTH = {
         sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
         this.unlockInterface(userSession);
       } else {
-        alertBox.innerHTML = `<strong>❌ Incorrect PIN</strong><br>Default master PIN is <code>7379</code>. Please try again.`;
+        alertBox.innerHTML = `<strong>❌ Incorrect PIN</strong><br>Please check your Admin PIN and try again.`;
         alertBox.style.display = "block";
         pinInput.value = "";
         pinInput.focus();

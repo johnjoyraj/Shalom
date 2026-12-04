@@ -1741,6 +1741,17 @@
               </div>
             </div>
 
+            <!-- Bulk Order Lead-Time Alert -->
+            <div style="margin: 8px 0 10px; padding: 8px 10px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);">
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: #fde68a; cursor: pointer;">
+                <input type="checkbox" id="posBulkOrderCheck" onchange="document.getElementById('posBulkOrderAlert').style.display = this.checked ? 'block' : 'none';">
+                <span>📦 Bulk Order (7-Day Advance Notice)</span>
+              </label>
+              <div id="posBulkOrderAlert" style="display: none; margin-top: 6px; font-size: 0.76rem; color: #fbbf24; font-weight: 700;">
+                ⚠️ 7-Day Advance Notice Reminder: Flagged for bulk preparation &amp; fresh stock allocation.
+              </div>
+            </div>
+
             <!-- PRIMARY COMPLETE & SAVE BILL BUTTON -->
             <button class="btn-action btn-gold" id="btnMainSaveBill" style="width: 100%; justify-content: center; padding: 13px; font-size: 1.05rem; font-weight: 800; border-radius: 10px; box-shadow: 0 4px 16px var(--gold-glow); margin-bottom: 2px;" onclick="completeAndSaveBill()">
               <span>💾</span> Complete & Save Bill (Live Cloud)
@@ -2356,6 +2367,7 @@
   <script src="js/cloud-sync.js"></script>
   <script src="js/orders.js"></script>
   <script src="js/erp-core.js?v=20261208"></script>
+  <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202v2"></script>
   <script>
     if (typeof ShalomOps !== "undefined") {
@@ -3539,6 +3551,7 @@
         discount: discount,
         grandTotal: grandTotal,
         paymentMode: currentPaymentMode,
+        isBulkOrder: Boolean(document.getElementById('posBulkOrderCheck')?.checked),
         cashReceived: tendered,
         changeDue: Math.max(0, tendered - grandTotal),
         status: "Paid"
@@ -3689,8 +3702,8 @@
       return `
         <div class="th-center th-bold" style="font-size: 13px;">SHALOM KERALA STORES</div>
         <div class="th-center" style="font-size: 10px;">
-          Chargawan, Medical College Road<br>
-          Gorakhpur, UP - 273013<br>
+          Opp. Chaturvedi Cancer Hospital, Medical College Rd<br>
+          Basharatpur, Gorakhpur, UP - 273004<br>
           Ph: 7379325499 | UPI: 7379325499@ybl<br>
           GSTIN: 09AABCS7379R1ZM
         </div>
@@ -3776,8 +3789,8 @@
       let lines = [];
       lines.push(dblLine);
       lines.push(padCenter("SHALOM KERALA STORES"));
-      lines.push(padCenter("Chargawan, Medical College Rd"));
-      lines.push(padCenter("Gorakhpur, UP - 273013"));
+      lines.push(padCenter("Opp. Chaturvedi Cancer Hosp, Basharatpur"));
+      lines.push(padCenter("Gorakhpur, UP - 273004"));
       lines.push(padCenter("Ph: 7379325499 | UPI-YBL"));
       lines.push(padCenter("GSTIN: 09AABCS7379R1ZM"));
       lines.push(divLine);
@@ -3956,10 +3969,17 @@
         ? `*Delivery Location:* ${geo.mapsUrl || `https://maps.google.com/?q=${geo.lat},${geo.lng}`}\n`
         : '';
 
+      const bulkNotice = bill.isBulkOrder
+        ? `\n⚠️ *BULK ORDER:* 7-Day Advance Notice required for bulk preparation.`
+        : '';
+      const autoFooter = (typeof ShalomAutomations !== 'undefined')
+        ? `\n${ShalomAutomations.buildWhatsAppBillFooter()}`
+        : `\n🕒 *Store Hours:* Mon–Sat 10:00 AM – 8:30 PM | Sun Closed – Urgent Call: 073793 25499\n🌐 *Order Online:* https://store.shalomconnect.in`;
+
       const message = 
 `🧾 *SHALOM KERALA STORES*
 🌴 _Authentic Kerala Groceries, Church Articles & Stationery_
-📍 Chargawan, Medical College Road, Gorakhpur (UP)
+📍 Opp. Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur (UP) - 273004
 📞 +91 73793 25499 | UPI: 7379325499@ybl
 ━━━━━━━━━━━━━━━━━━━━
 *TAX INVOICE / ബിൽ*
@@ -3973,10 +3993,10 @@ ${itemsText}━━━━━━━━━━━━━━━━━━━━
 *Items Count:* ${bill.totalItemsCount || bill.items.length}
 *Subtotal:* ₹${(bill.subtotal || bill.grandTotal).toFixed(2)}
 ${bill.discount > 0 ? `*Discount:* - ₹${bill.discount.toFixed(2)}\n` : ''}*GRAND TOTAL:* ₹${bill.grandTotal.toFixed(2)}
-*Payment Mode:* ${String(bill.paymentMode || 'Cash').toUpperCase()} (PAID ✓)
+*Payment Mode:* ${String(bill.paymentMode || 'Cash').toUpperCase()} (PAID ✓)${bulkNotice}
 ━━━━━━━━━━━━━━━━━━━━
 🌿 _ദൈവത്തിന്റെ സ്വന്തം നാട്ടിലെ വിഭവങ്ങൾ ഇനി ഗോരഖ്പൂരിലും!_
-Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
+Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
 
       return encodeURIComponent(message);
     }

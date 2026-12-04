@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shalom Kerala Stores — 1080x1350 Promo Flyer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0b1914;
+      font-family: 'Outfit', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      color: #ffffff;
+    }
+
+    .poster-toolbar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .toolbar-btn {
+      background: #d4af37;
+      color: #03140e;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    /* 1080x1350 Poster Canvas (scales responsively on smaller screens) */
+    .poster-canvas {
+      width: 1080px;
+      max-width: 100%;
+      aspect-ratio: 1080 / 1350;
+      background: linear-gradient(160deg, #03140e 0%, #06281e 42%, #0c3c2e 100%);
+      border: 6px solid #d4af37;
+      border-radius: 28px;
+      padding: 46px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .poster-canvas::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1.5px solid rgba(212, 175, 55, 0.35);
+      border-radius: 20px;
+      pointer-events: none;
+    }
+
+    .poster-header {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .poster-badge {
+      display: inline-block;
+      background: #d4af37;
+      color: #03140e;
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: 1.4px;
+      padding: 8px 22px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .poster-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2rem, 4.4vw, 3.35rem);
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 1.5px;
+      line-height: 1.1;
+    }
+
+    .poster-subtitle {
+      font-size: clamp(1rem, 2vw, 1.35rem);
+      color: #f4df91;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .timings-banner {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.08));
+      border: 2px solid #d4af37;
+      border-radius: 20px;
+      padding: 22px 26px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .timings-main {
+      font-size: clamp(1.35rem, 3vw, 2.2rem);
+      font-weight: 900;
+      color: #f4df91;
+      line-height: 1.25;
+    }
+
+    .timings-sub {
+      font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+      color: #a7f3d0;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .timings-sunday {
+      font-size: clamp(0.85rem, 1.5vw, 1.05rem);
+      color: #fde68a;
+      margin-top: 8px;
+    }
+
+    .highlights-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hl-box {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .hl-box.hl-gold {
+      background: rgba(212, 175, 55, 0.14);
+      border-color: rgba(212, 175, 55, 0.55);
+    }
+
+    .hl-box h2 {
+      font-size: clamp(1.05rem, 1.9vw, 1.35rem);
+      color: #f4df91;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .hl-box p {
+      font-size: clamp(0.84rem, 1.45vw, 1.02rem);
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
+
+    .poster-footer {
+      background: #ffffff;
+      color: #03140e;
+      border-radius: 20px;
+      padding: 22px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .footer-info {
+      flex: 1;
+    }
+
+    .footer-phone {
+      font-size: clamp(1.35rem, 2.7vw, 2rem);
+      font-weight: 900;
+      color: #06281e;
+      margin-bottom: 4px;
+    }
+
+    .footer-url {
+      font-size: clamp(0.95rem, 1.7vw, 1.2rem);
+      font-weight: 800;
+      color: #145441;
+      margin-bottom: 6px;
+    }
+
+    .footer-address {
+      font-size: clamp(0.8rem, 1.35vw, 0.96rem);
+      color: #334155;
+      line-height: 1.35;
+      font-weight: 600;
+    }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: #f0f8f4;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1.5px solid #0c3c2e;
+    }
+
+    .qr-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #06281e;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 720px) {
+      .poster-canvas {
+        aspect-ratio: auto;
+        padding: 22px 18px;
+        gap: 16px;
+      }
+
+      .highlights-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .poster-footer {
+        flex-direction: column;
+        text-align: center;
+      }
+    }
+
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+
+      .poster-toolbar {
+        display: none;
+      }
+
+      .poster-canvas {
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="poster-toolbar">
+    <button type="button" class="toolbar-btn" onclick="window.print()">🖨️ Print / Save PDF Flyer</button>
+  </div>
+
+  <main class="poster-canvas" aria-label="Shalom Kerala Stores Promotional Flyer">
+    <header class="poster-header">
+      <div class="poster-badge">🌴 Now Open All Day • Gorakhpur</div>
+      <h1 class="poster-title">SHALOM KERALA STORES</h1>
+      <p class="poster-subtitle">ശാലോം കേരള സ്റ്റോർസ് • Authentic Kerala Groceries, Seafood &amp; Devotional Items</p>
+    </header>
+
+    <section class="timings-banner">
+      <div class="timings-main">MON – SAT: 10:00 AM – 8:30 PM</div>
+      <div class="timings-sub">✓ Open Continuously — NO Afternoon Break!</div>
+      <div class="timings-sunday">Sunday: Closed (Urgent purchases available by call: <strong>073793 25499</strong>)</div>
+    </section>
+
+    <section class="highlights-grid">
+      <div class="hl-box">
+        <h2>🛍️ 1,280+ Kerala Products</h2>
+        <p>
+          Pavizham, Nirmal, Amma &amp; Double Horse rice; Eastern, Double Horse, Aachi, Shakti, Nirapara &amp; Quality masalas; coconut &amp; gingelly oil, jaggery, Tasty Nibbles pickles, Elite cakes.
+        </p>
+      </div>
+
+      <div class="hl-box hl-gold">
+        <h2>🐟 Fresh Fri &amp; Sat Arrivals</h2>
+        <p>
+          Fresh <strong>Sea Fish</strong>, <strong>Tapioca (Kappa)</strong> &amp; <strong>Kerala Bananas</strong> every Friday &amp; Saturday.<br>
+          <em>(Bulk orders require 1 week advance notice)</em>
+        </p>
+      </div>
+
+      <div class="hl-box">
+        <h2>👘 Mundu, Cookware &amp; Bibles</h2>
+        <p>
+          Authentic Kasavu Mundu, Kerala Set Sarees, traditional cookware, and Christian devotional items &amp; Bibles in stock.
+        </p>
+      </div>
+
+      <div class="hl-box">
+        <h2>🛵 Pickup &amp; Home Delivery</h2>
+        <p>
+          <strong>Free Store Pickup</strong> at Basharatpur.<br>
+          Delivery: <strong>₹50</strong> (up to 5 km) &bull; <strong>₹100</strong> (up to 10 km).<br>
+          UPI: <strong>7379325499@ybl</strong>
+        </p>
+      </div>
+    </section>
+
+    <footer class="poster-footer">
+      <div class="footer-info">
+        <div class="footer-phone">📞 073793 25499 / +91 73793 25499</div>
+        <div class="footer-url">🌐 https://store.shalomconnect.in</div>
+        <div class="footer-address">
+          Opposite Chaturvedi Cancer Hospital, Medical College Road,<br>
+          Basharatpur, Gorakhpur, Uttar Pradesh – 273004
+        </div>
+      </div>
+      <div class="qr-box">
+        <div id="posterQrCode"></div>
+        <span class="qr-label">Scan to Order</span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    if (typeof QRCode !== 'undefined') {
+      new QRCode(document.getElementById('posterQrCode'), {
+        text: 'https://store.shalomconnect.in/?utm_source=flyer&utm_medium=qr&utm_campaign=shalom_kerala_stores',
+        width: 112,
+        height: 112,
+        colorDark: '#06281e',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+  </script>
+</body>
+</html>

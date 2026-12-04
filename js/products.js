@@ -11,7 +11,9 @@ const STORE_CONFIG = {
   city: "Gorakhpur",
   state: "Uttar Pradesh",
   locationText: "Gorakhpur, Uttar Pradesh",
-  fullAddress: "Chargawan, Near Little Flower School, Medical College Road, Gorakhpur, Uttar Pradesh - 273013",
+  fullAddress: "Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur, Uttar Pradesh - 273004",
+  storeHours: "Mon–Sat: 10:00 AM – 8:30 PM (Open Continuously) | Sun: Closed (Urgent Call: +91 73793 25499)",
+  storeUrl: "https://store.shalomconnect.in",
   phone: "+91 73793 25499",
   email: "shalomkeralagkp@gmail.com",
   upiId: "7379325499@ybl",
@@ -41,8 +43,8 @@ const STORE_CONFIG = {
 };
 
 const GORAKHPUR_AREAS = [
+  "Basharatpur (Store Location)",
   "Chargawan (Near LFS)",
-  "Basharatpur",
   "Medical College Road",
   "Golghar",
   "Mohaddipur",

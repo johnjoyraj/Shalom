@@ -994,8 +994,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return `
       <div style="text-align: center; font-size: 11px; line-height: 1.25;">
         <div style="font-size: 14px; font-weight: 900; letter-spacing: 0.5px;">SHALOM KERALA STORES</div>
-        <div style="font-size: 9px; margin-top: 1px;">Chargawan, Near Little Flower School</div>
-        <div style="font-size: 9px;">Medical College Road, Gorakhpur, UP</div>
+        <div style="font-size: 9px; margin-top: 1px;">Opp. Chaturvedi Cancer Hospital</div>
+        <div style="font-size: 9px;">Medical College Rd, Basharatpur, Gorakhpur</div>
         <div style="font-size: 9px; font-weight: bold;">Ph: +91 73793 25499 • UPI: 7379325499@ybl</div>
         <div style="margin: 4px 0;">${doubleDivider}</div>
         
@@ -1115,7 +1115,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let lines = [];
     lines.push(dblLine);
     lines.push(padCenter("SHALOM KERALA STORES"));
-    lines.push(padCenter("Gorakhpur, UP - 273013"));
+    lines.push(padCenter("Basharatpur, Gorakhpur - 273004"));
     lines.push(padCenter("Ph: 7379325499 | UPI-YBL"));
     lines.push(divLine);
     lines.push(`Bill: #${bill.billNo}`);

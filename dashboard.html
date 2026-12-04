@@ -286,34 +286,6 @@
       display: none;
     }
 
-    .auth-demo-hint {
-      margin-top: 18px;
-      font-size: 0.76rem;
-      color: var(--text-dim);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(212, 175, 55, 0.15);
-    }
-
-    .auth-demo-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(212, 175, 55, 0.3);
-      color: var(--gold-light);
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.74rem;
-      cursor: pointer;
-      font-weight: 600;
-      transition: all 0.15s ease;
-    }
-
-    .auth-demo-btn:hover {
-      background: rgba(212, 175, 55, 0.2);
-    }
-
     /* ==========================================================================
        TOP EXECUTIVE NAVBAR
        ========================================================================== */
@@ -1872,6 +1844,11 @@
 
     <!-- Header Actions & Profile -->
     <div class="header-controls">
+      <button type="button" class="cloud-sync-btn" id="adminUrgentTopBtn" onclick="scrollToSection('adminUrgentCenterHost')" title="Jump to Urgent Human Interference & Reminder Center" style="background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fecaca;">
+        <span>🚨 Urgent Actions</span>
+        <span id="adminUrgentTopBadge" style="display:none;background:#ef4444;color:#fff;border-radius:999px;padding:1px 7px;font-size:0.72rem;font-weight:800;align-items:center;justify-content:center;">0</span>
+      </button>
+
       <div class="live-clock-pill">
         <span id="liveClockText">--:-- --</span>
       </div>
@@ -1933,6 +1910,9 @@
       </nav>
 
       <div id="dashboardOverviewContent">
+
+      <!-- Admin-Only Urgent Human Interference & Reminder Center -->
+      <section id="adminUrgentCenterHost" aria-label="Admin Urgent Human Interference and Reminder Center"></section>
 
       <!-- ====================================================================
            1. EXECUTIVE KPI CARDS (THE TOP 4 TOTALS)
@@ -2598,8 +2578,10 @@
   <script src="js/erp-core.js?v=20261208"></script>
   <script src="js/admin-cost-data.js"></script>
   <script src="js/admin-erp.js?v=20261208"></script>
+  <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202hi"></script>
   <script src="js/ops-dashboard-ui.js?v=20261202hi"></script>
+  <script src="js/admin-reminders.js?v=20261204"></script>
   <script>
     if (typeof ShalomOps !== "undefined" && typeof ShalomOpsDashboard !== "undefined") {
       ShalomOps.startReminderWatcher(() => ShalomOpsDashboard.updateOpsBadge());
@@ -2890,11 +2872,6 @@
         sessionStorage.removeItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
         showAdminLockScreen();
       }
-    }
-
-    function fillAdminCredentials(user, pass) {
-      document.getElementById("adminUsernameInput").value = user;
-      document.getElementById("adminPasswordInput").value = pass;
     }
 
     function togglePasswordVisibility() {

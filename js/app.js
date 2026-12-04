@@ -148,6 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try { renderCustomerAuthUI(); } catch (e) { console.warn('Customer auth UI error', e); }
     // Do NOT show sign-in gate on page load; sign-in/sign-up is triggered on Checkout
     try { bindEvents(); } catch (e) { console.warn('Bind events error', e); }
+    try { initCampaignAndStoreInfo(); } catch (e) { console.warn('Campaign/StoreInfo error', e); }
     
     // Subscribe to cart
     try {
@@ -166,9 +167,64 @@ document.addEventListener('DOMContentLoaded', () => {
       const opt = document.createElement('option');
       opt.value = area;
       opt.textContent = area;
-      if (area.includes('Chargawan')) opt.selected = true;
+      if (area.includes('Basharatpur')) opt.selected = true;
       elements.areaSelect.appendChild(opt);
     });
+  }
+
+  /**
+   * Campaign Banner, #offers UTM Landing & Store Info Modal
+   */
+  function initCampaignAndStoreInfo() {
+    const promoBanner = document.getElementById('campaignPromoBanner');
+    const dismissBtn = document.getElementById('dismissPromoBannerBtn');
+    const offersSection = document.getElementById('offers');
+    const heroCard = offersSection?.querySelector('.campaign-hero-card');
+
+    const params = new URLSearchParams(window.location.search);
+    const isCampaignLanding =
+      params.get('utm_source') === 'google' ||
+      params.get('utm_campaign') === 'shalom_kerala_stores' ||
+      window.location.hash === '#offers' ||
+      window.location.pathname.includes('campaign');
+
+    if (promoBanner) {
+      const wasDismissed = sessionStorage.getItem('shalom_promo_dismissed') === '1';
+      if (wasDismissed && !isCampaignLanding) {
+        promoBanner.classList.add('is-dismissed');
+      }
+      dismissBtn?.addEventListener('click', () => {
+        promoBanner.classList.add('is-dismissed');
+        try { sessionStorage.setItem('shalom_promo_dismissed', '1'); } catch (e) {}
+      });
+    }
+
+    if (isCampaignLanding && offersSection) {
+      heroCard?.classList.add('utm-highlighted');
+      setTimeout(() => {
+        offersSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 180);
+    }
+
+    // Store Info Modal
+    const openInfoBtn = document.getElementById('openStoreInfoBtn');
+    const closeInfoBtn = document.getElementById('closeStoreInfoBtn');
+    const infoBackdrop = document.getElementById('storeInfoBackdrop');
+    const infoModal = document.getElementById('storeInfoModal');
+
+    function openStoreInfoModal() {
+      infoModal?.classList.add('open');
+      infoBackdrop?.classList.add('visible');
+    }
+
+    function closeStoreInfoModal() {
+      infoModal?.classList.remove('open');
+      infoBackdrop?.classList.remove('visible');
+    }
+
+    openInfoBtn?.addEventListener('click', openStoreInfoModal);
+    closeInfoBtn?.addEventListener('click', closeStoreInfoModal);
+    infoBackdrop?.addEventListener('click', closeStoreInfoModal);
   }
 
   function renderShopByCategoryStrip() {
@@ -937,9 +993,14 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
 
           <div class="quickview-meta-box">
-            <div><strong>🏬 Store Address:</strong> Chargawan, Near Little Flower School, Medical College Road, Gorakhpur, UP</div>
+            <div><strong>🏬 Store Address:</strong> Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur, UP – 273004</div>
+            <div><strong>🕒 Store Hours:</strong> Mon–Sat: 10:00 AM – 8:30 PM (No Break) • Sun: Closed (<a href="tel:+917379325499" style="color: var(--emerald-700); text-decoration: underline;">Urgent Call: +91 73793 25499</a>)</div>
             <div><strong>⚡ Instant Payment:</strong> Official UPI <strong>7379325499@ybl</strong> (PhonePe, GPay, Paytm)</div>
             <div><strong>🛵 Gorakhpur Delivery:</strong> Up to 5 Km: ₹50 • Up to 10 Km: ₹100 • Store Pickup: FREE</div>
+            <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px;">
+              <a href="tel:+917379325499" class="btn btn-outline btn-sm" style="padding: 5px 10px; font-size: 0.78rem;">📞 Call +91 73793 25499</a>
+              <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20order." target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm" style="padding: 5px 10px; font-size: 0.78rem; background: #16a34a; color: #fff; border-color: #16a34a;">💬 Order on WhatsApp</a>
+            </div>
           </div>
 
           <div class="quickview-action-bar">
@@ -1890,7 +1951,7 @@ ${itemsText}
 *Subtotal:* ₹${Number(totals.subtotal || 0).toFixed(2)}
 *Delivery Fee:* ₹${Number(totals.deliveryFee || 0).toFixed(2)}
 ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TOTAL:* ₹${Number(totals.grandTotal || 0).toFixed(2)}
-*UPI UTR:* ${order.payment?.utr || 'Pending'}`;
+*UPI UTR:* ${order.payment?.utr || 'Pending'}${(document.getElementById('checkoutBulkOrderCheck')?.checked || order.isBulkOrder) ? '\n⚠️ *BULK ORDER:* 7-Day Advance Notice required for bulk preparation & fresh stock allocation.' : ''}${typeof ShalomAutomations !== 'undefined' ? '\n━━━━━━━━━━━━━━━━━━━━\n' + ShalomAutomations.buildWhatsAppBillFooter() : ''}`;
 
     return `https://api.whatsapp.com/send?phone=917379325499&text=${encodeURIComponent(msg)}`;
   }

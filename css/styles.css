@@ -4355,3 +4355,564 @@ header.site-header {
 
 
 
+
+/* ==========================================================================
+   TOP ANNOUNCEMENT BAR, CAMPAIGN BANNER & #OFFERS LANDING SECTION
+   ========================================================================== */
+.top-ticker-bar .ticker-content {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ticker-hours-text {
+  color: #f8fafc;
+}
+
+.ticker-wa-btn {
+  background: #16a34a;
+  color: #ffffff !important;
+  opacity: 1 !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
+.ticker-wa-btn:hover {
+  background: #15803d;
+}
+
+.ticker-info-btn {
+  background: rgba(212, 175, 55, 0.16);
+  color: var(--gold-light);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ticker-info-btn:hover {
+  background: var(--gold-primary);
+  color: #03140e;
+}
+
+/* Dismissible Campaign Promo Banner */
+.campaign-promo-banner {
+  background: linear-gradient(90deg, #06281e 0%, #0c3c2e 50%, #145441 100%);
+  color: #ffffff;
+  border-bottom: 2px solid var(--gold-primary);
+  padding: 10px 16px;
+}
+
+.campaign-promo-banner.is-dismissed {
+  display: none;
+}
+
+.campaign-promo-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.campaign-promo-badge {
+  background: var(--gold-primary);
+  color: #03140e;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.campaign-promo-text {
+  flex: 1;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  min-width: 220px;
+}
+
+.campaign-promo-link {
+  color: var(--gold-light);
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.campaign-promo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.promo-mini-wa,
+.promo-mini-call {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.promo-mini-wa {
+  background: #25D366;
+  color: #03140e;
+}
+
+.promo-mini-call {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.campaign-promo-close {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.campaign-promo-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Campaign Landing Section (#offers) */
+.campaign-landing-section {
+  max-width: 1280px;
+  margin: 18px auto 6px;
+  padding: 0 20px;
+}
+
+.campaign-hero-card {
+  background: linear-gradient(145deg, #ffffff 0%, #f0f8f4 100%);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--shadow-md);
+}
+
+.campaign-hero-card.utm-highlighted {
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.45), var(--shadow-lg);
+}
+
+.campaign-hero-top {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 22px;
+  align-items: stretch;
+}
+
+.campaign-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--emerald-700);
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.campaign-live-pill {
+  background: #dcfce7;
+  color: #166534;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #86efac;
+  font-size: 0.72rem;
+}
+
+.campaign-headline {
+  font-family: var(--font-sans);
+  font-size: clamp(1.35rem, 2.5vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.22;
+  color: var(--emerald-900);
+  margin-bottom: 10px;
+}
+
+.campaign-subtext {
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.campaign-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.campaign-btn-primary {
+  background: linear-gradient(135deg, var(--emerald-800), var(--emerald-900));
+  color: #ffffff !important;
+  border: 1px solid var(--emerald-900);
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.campaign-btn-whatsapp {
+  background: linear-gradient(135deg, #25D366, #16a34a);
+  color: #ffffff !important;
+  border: none;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.campaign-btn-call {
+  background: linear-gradient(135deg, var(--gold-primary), var(--gold-hover));
+  color: #03140e !important;
+  border: none;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.campaign-hours-card {
+  background: var(--emerald-900);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 18px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hours-card-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--gold-light);
+  margin-bottom: 12px;
+}
+
+.hours-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hours-note {
+  font-size: 0.76rem;
+  color: #a7f3d0;
+  margin: 4px 0 8px;
+}
+
+.hours-row-sunday strong {
+  color: #fca5a5;
+}
+
+.hours-urgent-note {
+  font-size: 0.78rem;
+  color: #e2e8f0;
+  margin-top: 8px;
+}
+
+.hours-urgent-note a {
+  color: var(--gold-light);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.hours-upi-pill {
+  margin-top: 12px;
+  background: rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  color: var(--gold-light);
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.campaign-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.campaign-highlight-card {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.campaign-highlight-card.highlight-fresh {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.highlight-icon {
+  font-size: 1.4rem;
+  margin-bottom: 6px;
+}
+
+.campaign-highlight-card h3 {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--emerald-900);
+  margin-bottom: 6px;
+}
+
+.campaign-highlight-card p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.48;
+}
+
+.highlight-emphasis {
+  display: block;
+  margin-top: 4px;
+  color: #92400e;
+  font-weight: 700;
+}
+
+.highlight-tel-link {
+  color: var(--emerald-700);
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* Store Info Modal */
+.store-info-modal-header {
+  background: linear-gradient(135deg, #03140e, #0c3c2e);
+  padding: 20px;
+  text-align: center;
+}
+
+.store-info-modal-body {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.store-info-block {
+  background: var(--emerald-50);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 11px 13px;
+}
+
+.store-info-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--emerald-800);
+  margin-bottom: 4px;
+}
+
+.store-info-val {
+  font-size: 0.84rem;
+  color: var(--text-dark);
+  line-height: 1.45;
+}
+
+.badge-continuous {
+  display: inline-block;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-left: 4px;
+}
+
+.store-info-modal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Footer CTA Pills */
+.footer-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.footer-cta-call {
+  background: var(--gold-primary);
+  color: #03140e;
+}
+
+.footer-cta-wa {
+  background: #25D366;
+  color: #03140e;
+}
+
+/* Responsive Mobile Breakpoints */
+@media (max-width: 992px) {
+  .campaign-hero-top {
+    grid-template-columns: 1fr;
+  }
+
+  .campaign-highlights-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .top-ticker-bar {
+    font-size: 0.74rem;
+    padding: 7px 0;
+  }
+
+  .top-ticker-bar .ticker-content {
+    padding: 0 12px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .ticker-left,
+  .ticker-right {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .campaign-landing-section {
+    padding: 0 12px;
+    margin-top: 12px;
+  }
+
+  .campaign-hero-card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .campaign-highlights-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .campaign-cta-row .btn {
+    width: 100%;
+  }
+
+  .campaign-promo-inner {
+    gap: 8px;
+  }
+
+  .campaign-promo-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Live Store Status Pills, Sunday Urgent Banner & Header CTAs */
+.live-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.status-pill-open {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  border: 1px solid #86efac !important;
+}
+
+.status-pill-closed {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid #fcd34d !important;
+}
+
+.status-pill-sunday {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border: 1px solid #fca5a5 !important;
+}
+
+.sunday-urgent-banner {
+  background: linear-gradient(90deg, #7f1d1d 0%, #991b1b 50%, #7f1d1d 100%);
+  color: #ffffff;
+  padding: 9px 16px;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid #fca5a5;
+  text-align: center;
+}
+
+.sunday-call-btn {
+  background: #fbbf24;
+  color: #03140e;
+  font-weight: 800;
+  font-size: 0.8rem;
+  padding: 5px 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.header-call-pill {
+  background: #fef3c7 !important;
+  color: #92400e !important;
+  border: 1px solid #fcd34d !important;
+  font-weight: 700 !important;
+}
+
+.header-wa-pill {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  border: 1px solid #86efac !important;
+  font-weight: 700 !important;
+}
+
+.header-actions .header-call-pill span,
+.header-actions .header-wa-pill span {
+  display: inline !important;
+  font-size: 0.78rem;
+}

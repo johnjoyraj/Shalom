@@ -2015,7 +2015,7 @@
                 <option value="Admin">Admin</option>
               </select>
             </div>
-            <div><label class="erp-label">Login PIN (4+ digits)</label><input type="text" id="admNewStaffPin" class="erp-input" placeholder="e.g. 4444"></div>
+            <div><label class="erp-label">Login PIN (4+ digits)</label><input type="password" id="admNewStaffPin" class="erp-input" placeholder="Enter 4+ digit PIN" autocomplete="new-password"></div>
           </div>
           <button type="button" class="hero-btn primary" style="margin-top:12px;" onclick="ShalomAdminERP.addStaffFromAdmin()">✅ Add Active Staff</button>
         </div>

@@ -104,7 +104,7 @@ class ShalomBillingManager {
         area: 'Gorakhpur',
         city: 'Gorakhpur',
         state: 'Uttar Pradesh',
-        pincode: '273013',
+        pincode: '273004',
         notes: '',
         geo: (formData.lat && formData.lng) || formData.mapsUrl ? {
           lat: formData.lat || '',
@@ -195,9 +195,9 @@ class ShalomBillingManager {
               <h2 class="invoice-title">SHALOM KERALA STORES</h2>
               <div class="invoice-subtitle">ശാലോം കേരള സ്റ്റോർസ് • Gorakhpur, Uttar Pradesh</div>
               <p class="invoice-meta-address">
-                Chargawan, Near Little Flower School / Medical College Road, Gorakhpur, UP - 273013<br>
+                Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur, UP - 273004<br>
                 GSTIN: <strong>09AABCS7379R1ZM</strong> | UPI: <strong>7379325499@ybl</strong><br>
-                Contact: <strong>+91 73793 25499</strong> | Email: shalomkeralagkp@gmail.com
+                Contact: <strong>+91 73793 25499</strong> | Web: <strong>https://store.shalomconnect.in</strong>
               </p>
             </div>
           </div>
