@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
     /* ==========================================================================
@@ -1802,6 +1803,15 @@
           <span>Unlock Admin Dashboard</span>
         </button>
 
+        <div style="display:flex;align-items:center;margin:14px 0 10px;color:#8ba99b;font-size:0.74rem;font-weight:700;">
+          <span style="flex:1;height:1px;background:rgba(212,175,55,0.22);"></span>
+          <span style="padding:0 10px;">OR SIGN IN WITH GOOGLE</span>
+          <span style="flex:1;height:1px;background:rgba(212,175,55,0.22);"></span>
+        </div>
+        <div id="dashGoogleSignInBox" style="display:flex;justify-content:center;min-height:44px;">
+          <div style="font-size:0.8rem;color:#8ba99b;">Loading Google Sign-In...</div>
+        </div>
+
         <div class="auth-error-box" id="authErrorBox">
           <strong>❌ Access Denied:</strong> Incorrect admin credentials. Please verify your username and password.
         </div>
@@ -2819,6 +2829,68 @@
       document.body.classList.remove("authenticated");
       const overlay = document.getElementById("adminAuthOverlay");
       if (overlay) overlay.classList.remove("hidden");
+      initDashboardGoogleAuth();
+    }
+
+    function decodeJwtPayload(token) {
+      const base64Url = token.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const jsonPayload = decodeURIComponent(
+        atob(base64).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")
+      );
+      return JSON.parse(jsonPayload);
+    }
+
+    let dashGoogleInitRetries = 0;
+    function initDashboardGoogleAuth() {
+      const box = document.getElementById("dashGoogleSignInBox");
+      if (!box) return;
+      if (typeof window.google === "undefined" || !window.google.accounts || !window.google.accounts.id) {
+        if (dashGoogleInitRetries++ < 25) setTimeout(initDashboardGoogleAuth, 300);
+        return;
+      }
+      const clientId = localStorage.getItem("shalom_google_client_id") || "799568472830-4odid77nfbjb8ca1uac8ps97liccpi1r.apps.googleusercontent.com";
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          const errorBox = document.getElementById("authErrorBox");
+          try {
+            const payload = decodeJwtPayload(response.credential);
+            const email = (payload.email || "").toLowerCase();
+            if (email === "johnjoyraj@gmail.com") {
+              if (errorBox) errorBox.style.display = "none";
+              const sessionData = {
+                user: email,
+                email: email,
+                role: "Administrator",
+                name: payload.name || "John Joy Raj",
+                picture: payload.picture || "",
+                loginTime: Date.now()
+              };
+              localStorage.setItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY, JSON.stringify(sessionData));
+              sessionStorage.setItem("shalom_erp_auth_session", JSON.stringify(sessionData));
+              unlockDashboardInterface();
+            } else if (errorBox) {
+              errorBox.innerHTML = "<strong>❌ Access Denied:</strong> Only authorized Admin account (johnjoyraj@gmail.com) is permitted.";
+              errorBox.style.display = "block";
+            }
+          } catch (e) {
+            if (errorBox) {
+              errorBox.innerHTML = "<strong>❌ Sign-In Failed:</strong> Could not verify Google credential.";
+              errorBox.style.display = "block";
+            }
+          }
+        },
+        auto_select: false
+      });
+      box.innerHTML = "";
+      window.google.accounts.id.renderButton(box, {
+        theme: "filled_black",
+        size: "large",
+        shape: "pill",
+        text: "signin_with",
+        width: 280
+      });
     }
 
     function unlockDashboardInterface() {
@@ -2870,6 +2942,10 @@
       if (confirm("Are you sure you want to sign out and lock the Executive Dashboard?")) {
         localStorage.removeItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
         sessionStorage.removeItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
+        sessionStorage.removeItem("shalom_erp_auth_session");
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.disableAutoSelect();
+        }
         showAdminLockScreen();
       }
     }
