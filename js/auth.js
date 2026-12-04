@@ -297,23 +297,8 @@ const SHALOM_AUTH = {
           <span>🔒 Authorized: <strong>${this.AUTHORIZED_EMAIL}</strong></span>
         </div>
 
-        <!-- Method 1: Instant Admin PIN Unlock (Hassle-free) -->
-        <form class="auth-pin-form" id="authPinForm" onsubmit="return false;">
-          <input type="password" id="authPinInput" class="auth-pin-input" placeholder="Enter Admin PIN" maxlength="16" autofocus autocomplete="current-password">
-          <button type="submit" id="authPinSubmitBtn" class="auth-pin-btn">
-            Unlock 🔓
-          </button>
-        </form>
-
-        <!-- Divider -->
-        <div class="auth-divider-row">
-          <span class="auth-divider-line"></span>
-          <span style="padding: 0 10px;">OR SIGN IN WITH GOOGLE</span>
-          <span class="auth-divider-line"></span>
-        </div>
-
-        <!-- Method 2: Google Sign-In Container -->
-        <div id="googleSignInButtonBox" class="auth-btn-wrapper">
+        <!-- Google Sign-In Container (Only Authorized Method) -->
+        <div id="googleSignInButtonBox" class="auth-btn-wrapper" style="margin-top: 16px;">
           <div style="font-size: 0.82rem; color: #a4beaf;">Loading Google Sign-In...</div>
         </div>
 
@@ -343,38 +328,6 @@ const SHALOM_AUTH = {
         </div>
       </div>
     `;
-
-    // Handle PIN Unlock
-    const pinForm = document.getElementById("authPinForm");
-    const pinInput = document.getElementById("authPinInput");
-    const alertBox = document.getElementById("authAlertBox");
-
-    const handlePinSubmit = () => {
-      const entered = pinInput.value.trim();
-      const correctPin = this.getMasterPin();
-
-      if (entered === correctPin) {
-        // PIN Verified!
-        const userSession = {
-          email: this.AUTHORIZED_EMAIL,
-          name: "John Joyraj (Admin PIN)",
-          picture: "",
-          loginTime: Date.now()
-        };
-        sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
-        this.unlockInterface(userSession);
-      } else {
-        alertBox.innerHTML = `<strong>❌ Incorrect PIN</strong><br>Please check your Admin PIN and try again.`;
-        alertBox.style.display = "block";
-        pinInput.value = "";
-        pinInput.focus();
-      }
-    };
-
-    pinForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      handlePinSubmit();
-    });
 
     document.getElementById("authConfigToggleBtn").addEventListener("click", () => {
       const box = document.getElementById("authConfigBox");
@@ -523,9 +476,6 @@ const SHALOM_AUTH = {
         ${avatarHtml}
         <span style="font-weight: 600;">${user.email}</span>
       </div>
-      <button type="button" class="auth-config-toggle" id="changePinHeaderBtn" style="color: #d4af37; font-size: 0.74rem;" title="Change Master PIN">
-        Change PIN
-      </button>
       <button type="button" class="auth-logout-btn" id="erpSignOutBtn" title="Lock Inventory ERP">
         🔒 Sign Out
       </button>
@@ -535,17 +485,6 @@ const SHALOM_AUTH = {
 
     document.getElementById("erpSignOutBtn").addEventListener("click", () => {
       this.signOut();
-    });
-
-    document.getElementById("changePinHeaderBtn").addEventListener("click", () => {
-      const newPin = prompt("Enter new Admin PIN (minimum 4 digits):");
-      if (newPin) {
-        if (this.setMasterPin(newPin)) {
-          alert("Admin PIN updated successfully!");
-        } else {
-          alert("PIN must be at least 4 digits.");
-        }
-      }
     });
   },
 

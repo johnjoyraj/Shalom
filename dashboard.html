@@ -1771,51 +1771,16 @@
 
       <div class="auth-badge-pill">
         <span>🔒</span>
-        <span>Secure Admin Authentication Required</span>
+        <span>Authorized Google Sign-In Required (johnjoyraj@gmail.com)</span>
       </div>
 
-      <form id="adminLoginForm" onsubmit="handleAdminLogin(event)">
-        <div class="auth-form-group">
-          <label class="auth-label" for="adminUsernameInput">Admin Username / Email</label>
-          <div class="auth-input-wrapper">
-            <span class="auth-input-icon">👤</span>
-            <input type="text" id="adminUsernameInput" class="auth-input" placeholder="Enter admin username or email" required autocomplete="username">
-          </div>
-        </div>
+      <div id="dashGoogleSignInBox" style="display:flex;justify-content:center;min-height:44px;margin:16px 0 8px;">
+        <div style="font-size:0.8rem;color:#8ba99b;">Loading Google Sign-In...</div>
+      </div>
 
-        <div class="auth-form-group">
-          <label class="auth-label" for="adminPasswordInput">Admin Password / Master PIN</label>
-          <div class="auth-input-wrapper">
-            <span class="auth-input-icon">🔑</span>
-            <input type="password" id="adminPasswordInput" class="auth-input" placeholder="Enter password or PIN" required autocomplete="current-password">
-            <button type="button" class="auth-toggle-pwd" onclick="togglePasswordVisibility()" title="Show/Hide Password">👁️</button>
-          </div>
-        </div>
-
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px;">
-          <label style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
-            <input type="checkbox" id="rememberAdminCheck" checked> Remember this device
-          </label>
-        </div>
-
-        <button type="submit" class="auth-btn-submit" id="adminLoginBtn">
-          <span>👑</span>
-          <span>Unlock Admin Dashboard</span>
-        </button>
-
-        <div style="display:flex;align-items:center;margin:14px 0 10px;color:#8ba99b;font-size:0.74rem;font-weight:700;">
-          <span style="flex:1;height:1px;background:rgba(212,175,55,0.22);"></span>
-          <span style="padding:0 10px;">OR SIGN IN WITH GOOGLE</span>
-          <span style="flex:1;height:1px;background:rgba(212,175,55,0.22);"></span>
-        </div>
-        <div id="dashGoogleSignInBox" style="display:flex;justify-content:center;min-height:44px;">
-          <div style="font-size:0.8rem;color:#8ba99b;">Loading Google Sign-In...</div>
-        </div>
-
-        <div class="auth-error-box" id="authErrorBox">
-          <strong>❌ Access Denied:</strong> Incorrect admin credentials. Please verify your username and password.
-        </div>
-      </form>
+      <div class="auth-error-box" id="authErrorBox">
+        <strong>❌ Access Denied:</strong> Only authorized Admin Google account is permitted.
+      </div>
     </div>
   </div>
 
