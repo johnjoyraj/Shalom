@@ -1225,30 +1225,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (elements.custPhoneInput) elements.custPhoneInput.value = session.phone || '';
     if (elements.custNameInput) elements.custNameInput.value = session.name || '';
 
-    // Mount WhatsApp Reverse Verification
-    const host = document.getElementById('waAuthModalHost');
     const smsBox = document.getElementById('smsFallbackContainer');
     if (smsBox) smsBox.style.display = 'none';
-
-    if (host && typeof ShalomWhatsAppAuth !== 'undefined') {
-      host.style.display = 'block';
-      ShalomWhatsAppAuth.renderVerificationCard(host, {
-        name: session.name || '',
-        phone: session.phone || '',
-        onSuccess: (res) => {
-          const verifiedName = res.name || session.name || 'Customer';
-          const verifiedPhone = res.phone;
-          saveCustomerSession(verifiedName, verifiedPhone, session.address || '', true);
-          closeCustomerLoginModal();
-          showToast(`🎉 Welcome, ${verifiedName}! Verified via WhatsApp (+${verifiedPhone}).`, 'success');
-          if (pendingCheckoutAfterLogin) {
-            pendingCheckoutAfterLogin = false;
-            openBillingCheckoutView();
-          }
-        },
-        onCancel: () => closeCustomerLoginModal()
-      });
-    }
 
     // Reset SMS sub-steps if user toggles fallback
     const s1 = document.getElementById('custLoginStep1');
@@ -1263,9 +1241,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function closeCustomerLoginModal() {
     if (activeOtpState.timerInterval) clearInterval(activeOtpState.timerInterval);
-    if (typeof ShalomWhatsAppAuth !== 'undefined') {
-      ShalomWhatsAppAuth.cleanup();
-    }
     elements.custLoginModal?.classList.remove('open');
     elements.custLoginBackdrop?.classList.remove('visible');
     document.body.style.overflow = '';
@@ -2419,25 +2394,17 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
     elements.closeCustLoginBtn?.addEventListener('click', closeCustomerLoginModal);
     elements.custLoginBackdrop?.addEventListener('click', closeCustomerLoginModal);
 
-    // Toggle between WhatsApp and SMS Fallback
+    // Toggle SMS Fallback
     document.getElementById('toggleSmsFallbackBtn')?.addEventListener('click', () => {
-      const host = document.getElementById('waAuthModalHost');
       const smsBox = document.getElementById('smsFallbackContainer');
       const toggleBtn = document.getElementById('toggleSmsFallbackBtn');
       if (smsBox && smsBox.style.display === 'none') {
-        if (host) host.style.display = 'none';
         smsBox.style.display = 'block';
-        if (toggleBtn) toggleBtn.textContent = '💬 Switch back to WhatsApp Verification';
+        if (toggleBtn) toggleBtn.textContent = '▲ Hide SMS Verification';
       } else if (smsBox) {
-        if (host) host.style.display = 'block';
         smsBox.style.display = 'none';
         if (toggleBtn) toggleBtn.textContent = '📱 Prefer Google SMS verification instead? Click here';
       }
-    });
-
-    // Customer Access Gate Quick WhatsApp Button
-    document.getElementById('gateWaQuickBtn')?.addEventListener('click', () => {
-      openCustomerLoginModal();
     });
 
     // Mobile Camera Barcode Scanner
