@@ -4,11 +4,11 @@
     ".write": false,
 
     "approved_staff": {
-      ".read": "auth != null && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       "$encodedEmail": {
-        ".read": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || $encodedEmail == auth.token.email.replace('.', ','))",
-        ".write": "auth != null && auth.token.email == 'johnjoyraj@gmail.com'",
-        ".validate": "newData.exists() ? newData.hasChildren(['email', 'active']) : true"
+        ".read": "auth != null && ( (auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com') || $encodedEmail == auth.token.email.replace('.', ',') )",
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+        ".validate": "newData.exists() ? (newData.isBoolean() || (newData.hasChildren(['email', 'active']) && newData.child('email').isString() && newData.child('active').isBoolean())) : true"
       }
     },
 
@@ -32,10 +32,10 @@
     },
 
     "expenses": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "category"],
       "$expenseId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id']) : true"
       }
     },
@@ -69,93 +69,101 @@
 
     "stock": {
       ".read": true,
-      ".write": true
+      ".write": "auth != null && ((auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com') || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)"
     },
 
     "parties": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'"
     },
 
     "purchases": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "supplierId", "billNo"],
       "$purchaseId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'billNo']) : true"
       }
     },
 
     "payments": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "partyId", "type"],
       "$paymentId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'amount']) : true"
       }
     },
 
     "stock_movements": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "productId", "type"],
       "$movementId": {
-        ".write": true,
+        ".write": "auth != null && ((auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com') || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'productId']) : true"
       }
     },
 
     "cost_overrides": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'"
     },
 
     "opening_balances": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'"
     },
 
     "deleted_products": {
       ".read": true,
-      ".write": true
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'"
     },
 
     "staff_accounts": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["id", "username", "active"],
       "$staffId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'name']) : true"
       }
     },
 
     "attendance": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "staffId", "updatedAt"],
       "$attId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'date', 'staffId', 'hours']) : true"
       }
     },
 
     "ops_automation": {
-      ".read": true,
-      ".write": true
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'"
+    },
+
+    "shalom_ops": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      "store_settings": {
+        ".read": true
+      }
     },
 
     "cash_transfers": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "type"],
       "$transferId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'amount']) : true"
       }
     },
 
     "cash_differences": {
-      ".read": true,
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       ".indexOn": ["date", "direction"],
       "$diffId": {
-        ".write": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
         ".validate": "newData.exists() ? newData.hasChildren(['id', 'amount', 'reason']) : true"
       }
     },

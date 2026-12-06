@@ -1809,7 +1809,7 @@
       <a href="billing.html" class="nav-link-btn" title="Open Retail POS Billing Counter">
         <span>🛒</span> POS Billing Counter
       </a>
-      <a href="inventory.html" class="nav-link-btn" title="Open Inventory & Stock Management ERP">
+      <a href="inventory.html?tab=stock" class="nav-link-btn" title="Open Inventory & Stock Management ERP">
         <span>📦</span> Inventory ERP
       </a>
       <a href="index.html" target="_blank" class="nav-link-btn" title="View Customer Online Storefront">
@@ -2560,9 +2560,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="js/html5-qrcode.min.js"></script>
   <script src="js/products.js"></script>
-  <script src="js/erp-core.js?v=20261208"></script>
+  <script src="js/erp-core.js?v=20261207"></script>
   <script src="js/admin-cost-data.js"></script>
-  <script src="js/admin-erp.js?v=20261208"></script>
+  <script src="js/admin-erp.js?v=20261207"></script>
   <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202hi"></script>
   <script src="js/ops-dashboard-ui.js?v=20261202hi"></script>
@@ -2966,9 +2966,14 @@
                 </div>
                 <div style="font-size:0.78rem;color:#a7f3d0;">${escapeHtml(s.email)}</div>
               </div>
-              <button type="button" class="hero-btn" style="padding:6px 12px;font-size:0.78rem;background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);color:#fca5a5;" onclick="handleRevokeBillingStaff('${escapeHtml(s.key)}', '${escapeHtml(s.email)}')">
-                🗑️ Remove / Revoke
-              </button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="hero-btn" style="padding:6px 12px;font-size:0.78rem;" onclick="handleToggleBillingStaff('${escapeHtml(s.key)}', ${s.active ? 'false' : 'true'})">
+                  ${s.active ? '⏸ Pause' : '▶ Activate'}
+                </button>
+                <button type="button" class="hero-btn" style="padding:6px 12px;font-size:0.78rem;background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);color:#fca5a5;" onclick="handleRevokeBillingStaff('${escapeHtml(s.key)}', '${escapeHtml(s.email)}')">
+                  🗑️ Remove
+                </button>
+              </div>
             </div>
           `).join("")
         : `<div style="font-size:0.82rem;color:#94a3b8;padding:8px 0;">No billing staff emails approved yet. Add up to 3 Gmail addresses below.</div>`;
@@ -3013,6 +3018,15 @@
         await renderBillingStaffAccessCard();
       } catch (err) {
         alert(err.message || "Could not approve staff email.");
+      }
+    }
+
+    async function handleToggleBillingStaff(encodedKey, nextActive) {
+      try {
+        await ShalomGoogleAuth.toggleBillingStaffActive(encodedKey, nextActive);
+        await renderBillingStaffAccessCard();
+      } catch (err) {
+        alert(err.message || "Could not update staff status.");
       }
     }
 

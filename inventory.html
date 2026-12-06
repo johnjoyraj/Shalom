@@ -33,12 +33,77 @@
     .erp-header {
       background: linear-gradient(135deg, #03140e, #0a2d21);
       color: #ffffff;
-      padding: 12px 24px;
+      padding: 10px 20px;
       border-bottom: 2px solid var(--gold-primary, #d4af37);
       position: sticky;
       top: 0;
-      z-index: 100;
+      z-index: 120;
       box-shadow: 0 4px 18px rgba(3, 20, 14, 0.25);
+    }
+
+    .erp-tab-btn {
+      padding: 6px 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .erp-tab-btn.active {
+      background: #0c3c2e !important;
+      color: #f4df91 !important;
+      border-color: #d4af37 !important;
+      box-shadow: 0 2px 6px rgba(6, 40, 30, 0.2);
+    }
+
+    .erp-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .erp-status-in {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+
+    .erp-status-low {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .erp-status-out {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
+    .erp-sort-th {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .erp-sort-th:hover {
+      background: #eef5f1;
+    }
+
+    .erp-table thead th {
+      position: sticky;
+      top: 70px;
+      z-index: 10;
+      background: #f7faf8;
     }
 
     .erp-header-container {
@@ -1150,41 +1215,35 @@
         </div>
       </a>
 
-      <!-- Master Tabs -->
+      <!-- Master Tabs (Single Consolidated Row) -->
       <nav class="erp-nav-tabs" aria-label="ERP Modules">
         <a href="dashboard.html" class="erp-nav-tab" style="background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #7dd3fc; text-decoration: none;" title="Open Executive Admin Dashboard (dashboard.html)">
-          <span>📊 Admin Dashboard</span>
+          <span>📊 Dashboard</span>
         </a>
-        <a href="billing.html" class="erp-nav-tab" style="background: rgba(212, 175, 55, 0.2); border: 1px solid #d4af37; color: #f4df91; text-decoration: none;" title="Open Dedicated POS Billing Counter (billing.html)">
-          <span>⚡ Live POS Counter</span>
-        </a>
-        <button type="button" class="erp-nav-tab active" id="tabPosBilling" data-tab="posBillingView">
-          <span>🧾 POS Bill Book & Counter</span>
+        <button type="button" class="erp-nav-tab active" id="tabStockMaster" data-tab="stockMasterView">
+          <span>📦 Stock Inventory (<span id="navStockCount">--</span>)</span>
+        </button>
+        <button type="button" class="erp-nav-tab" id="tabPosBilling" data-tab="posBillingView">
+          <span>🧾 POS Bill Book</span>
         </button>
         <button type="button" class="erp-nav-tab" id="tabBillHistory" data-tab="billHistoryView">
-          <span>📋 Previous Bills & Edit</span>
-        </button>
-        <button type="button" class="erp-nav-tab" id="tabStockMaster" data-tab="stockMasterView">
-          <span>📦 Stock Inventory (1,281 Items)</span>
+          <span>📋 Previous Bills</span>
         </button>
         <button type="button" class="erp-nav-tab" id="tabOnlineOrders" data-tab="onlineOrdersView">
           <span>🛎️ Online Orders <span class="badge-pending-count" id="pendingOrdersCountBadge" style="display: inline-block; background: #ef4444; color: #ffffff; font-size: 0.72rem; padding: 2px 7px; border-radius: 12px; margin-left: 4px; font-weight: 800;">0</span></span>
         </button>
-        <a href="index.html" class="erp-nav-tab" style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #6ee7b7; text-decoration: none;" title="Open Online Customer Storefront (index.html)">
-          <span>🌐 Online Store</span>
-        </a>
       </nav>
 
       <div class="erp-header-right">
-        <a href="billing.html" class="erp-billing-btn" title="Open Fullscreen POS Billing Counter with Staff Sign-In, Mobile Barcode Scanner & Daily Expenses">
-          <span>⚡ POS Billing Counter (billing.html) →</span>
+        <a href="billing.html" class="erp-billing-btn" title="Open Fullscreen POS Billing Counter (billing.html)">
+          <span>⚡ POS Counter →</span>
         </a>
-        <button type="button" class="btn btn-outline btn-sm" id="btnCloudSyncSettings" style="background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 6px 14px; font-weight: 700; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloudSyncSettings" style="background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(212,175,55,0.4); border-radius: 20px; padding: 6px 12px; font-weight: 700; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
           <span id="cloudStatusDot" style="width: 8px; height: 8px; border-radius: 50%; background: #eab308; display: inline-block;"></span>
           <span id="cloudStatusText">☁️ Cloud Sync</span>
         </button>
-        <a href="index.html" class="erp-back-btn" title="Open Customer Online Catalog">
-          <span>🏪 Customer Store Catalog →</span>
+        <a href="index.html" class="erp-back-btn" title="Open Customer Online Storefront (index.html)">
+          <span>🌐 Store →</span>
         </a>
       </div>
 
@@ -1196,7 +1255,7 @@
     <!-- =======================================================================
          VIEW 1: POS BILLING & COUNTER (BILL BOOK)
          ======================================================================= -->
-    <section class="erp-view-panel active" id="posBillingView">
+    <section class="erp-view-panel" id="posBillingView">
       
       <div class="pos-workspace-grid">
         
@@ -1463,16 +1522,16 @@
     </section>
 
     <!-- =======================================================================
-         VIEW 3: INVENTORY STOCK MASTER (1,281 ITEMS)
+         VIEW 3: INVENTORY STOCK MASTER
          ======================================================================= -->
-    <section class="erp-view-panel" id="stockMasterView">
+    <section class="erp-view-panel active" id="stockMasterView">
       
       <!-- KPI Summary Row -->
       <div class="erp-metrics-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px;">
         <div class="erp-kpi-card" style="background: #ffffff; border: 1.5px solid var(--border-light); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px;">
           <div style="font-size: 1.6rem;">📦</div>
           <div>
-            <div style="font-size: 1.5rem; font-weight: 800; color: #0c3c2e;" id="kpiTotalItems">1,281</div>
+            <div style="font-size: 1.5rem; font-weight: 800; color: #0c3c2e;" id="kpiTotalItems">--</div>
             <div style="font-size: 0.74rem; color: #5b6f65; font-weight: 700;">Total Products</div>
           </div>
         </div>
@@ -1541,11 +1600,11 @@
       <!-- Inventory Toolbar -->
       <div class="pos-card" style="margin-bottom: 20px;">
         <div style="display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
-          <input type="text" id="erpSearchInput" class="form-input-compact" style="flex: 1; min-width: 260px;" placeholder="Search by SKU, Product Name, Category...">
-          <select id="erpCategorySelect" class="form-input-compact" style="width: 220px;">
+          <input type="text" id="erpSearchInput" class="form-input-compact" style="flex: 1; min-width: 240px;" placeholder="Search by SKU, Product Name, Category...">
+          <select id="erpCategorySelect" class="form-input-compact" style="min-width: 255px; width: auto;">
             <option value="all">All 18 Categories</option>
           </select>
-          <div class="erp-tabs-group" id="erpStatusTabs" style="display: flex; gap: 4px; background: #f0f4f2; padding: 3px; border-radius: 8px;">
+          <div class="erp-tabs-group" id="erpStatusTabs" style="display: flex; gap: 6px; flex-wrap: wrap; background: #f0f4f2; padding: 4px; border-radius: 10px;">
             <button type="button" class="erp-tab-btn active" data-status="all">All</button>
             <button type="button" class="erp-tab-btn" data-status="in">In Stock</button>
             <button type="button" class="erp-tab-btn" data-status="low">Low Stock</button>
@@ -1553,9 +1612,10 @@
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-light);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-light);">
           <div style="font-size: 0.82rem; color: #5b6f65; font-weight: 600;" id="erpItemCountDisplay">Loading items...</div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="erpOpenAddProductBtn" style="background: #0c3c2e; color: #f4df91; font-weight: 800;">➕ Add New Product</button>
             <button type="button" class="btn btn-warning btn-sm" id="erpBarcodeSelectedBtn" style="background: linear-gradient(135deg, #d4af37, #b89223); color: #03140e; font-weight: 800; border: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(212, 175, 55, 0.35);" title="Generate Code 128 Barcodes via TEC-IT for selected items">
               <span>🏷️ Barcode (Code 128) for Selected (<span id="erpSelectedCountBadge">0</span>)</span>
             </button>
@@ -1563,29 +1623,28 @@
               🗑️ Delete Selected
             </button>
             <button type="button" class="btn btn-primary btn-sm" id="erpSaveStockBtn">💾 Save Live Stock</button>
-            <button type="button" class="btn btn-outline btn-sm" id="erpResetStockBtn">🔄 Reset to Defaults</button>
             <button type="button" class="btn btn-emerald btn-sm" id="erpExportSyncBtn">📥 Export for Excel Sync</button>
           </div>
         </div>
       </div>
 
-      <!-- Inventory Table -->
-      <div style="background: #ffffff; border: 1.5px solid var(--border-light); border-radius: 14px; overflow: hidden;">
-        <div style="max-height: 520px; overflow-y: auto;">
+      <!-- Inventory Table (Natural Page Scroll, Horizontal Scroll Wrapper Only) -->
+      <div style="background: #ffffff; border: 1.5px solid var(--border-light); border-radius: 14px; overflow: visible;">
+        <div style="overflow-x: auto;">
           <table class="erp-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.86rem;">
             <thead>
               <tr style="background: #f7faf8; color: #0c3c2e;">
                 <th style="padding: 10px 10px; border-bottom: 2px solid var(--border-light); width: 44px; text-align: center;">
                   <input type="checkbox" id="stockSelectAllPage" title="Select / Deselect all on current page" style="width: 17px; height: 17px; cursor: pointer;">
                 </th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 100px;">SKU</th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light);">Item Description</th>
+                <th class="erp-sort-th" data-sort="code" style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 105px;">SKU <span class="sort-ind" id="sortIndCode"></span></th>
+                <th class="erp-sort-th" data-sort="name" style="padding: 10px 14px; border-bottom: 2px solid var(--border-light);">Item Description <span class="sort-ind" id="sortIndName"></span></th>
                 <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 150px;">Category</th>
                 <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 85px;">Pack Unit</th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 145px;">Price / MRP</th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 170px;">Live Stock Quantity</th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 110px;">Status</th>
-                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 145px; text-align: center;">Barcode / Delete</th>
+                <th class="erp-sort-th" data-sort="price" style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 165px;">Selling Price / MRP <span class="sort-ind" id="sortIndPrice"></span></th>
+                <th class="erp-sort-th" data-sort="stock" style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 225px;">Live Stock Quantity <span class="sort-ind" id="sortIndStock"></span></th>
+                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 115px;">Status</th>
+                <th style="padding: 10px 14px; border-bottom: 2px solid var(--border-light); width: 205px; text-align: center;">Actions</th>
               </tr>
             </thead>
             <tbody id="erpTableBody">
@@ -1594,13 +1653,26 @@
           </table>
         </div>
 
-        <div style="padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; background: #fdfdfd; border-top: 1px solid var(--border-light);">
-          <div style="font-size: 0.82rem; color: #5b6f65;" id="erpPaginationInfo">Page 1 of 13</div>
-          <div style="display: flex; gap: 8px;">
+        <div style="padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #fdfdfd; border-top: 1px solid var(--border-light);">
+          <div style="font-size: 0.82rem; color: #5b6f65;" id="erpPaginationInfo">Page 1</div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
             <button type="button" class="btn btn-outline btn-sm" id="erpPrevPageBtn">← Prev</button>
+            <div style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem;">
+              <span>Go to page:</span>
+              <input type="number" id="erpPageJumpInput" min="1" value="1" class="form-input-compact" style="width: 62px; padding: 4px 6px; text-align: center;">
+              <button type="button" class="btn btn-outline btn-sm" id="erpPageJumpBtn">Go</button>
+            </div>
             <button type="button" class="btn btn-primary btn-sm" id="erpNextPageBtn">Next →</button>
           </div>
         </div>
+      </div>
+
+      <!-- Separate Danger / Maintenance Zone for Reset to Defaults -->
+      <div style="margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.8rem; color: #991b1b;">
+          <strong>⚠️ Danger Zone:</strong> Resetting clears local stock overrides and reverts quantities to catalog defaults.
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="erpResetStockBtn" style="border-color: #ef4444; color: #dc2626; font-weight: 700;">🔄 Reset to Defaults</button>
       </div>
 
     </section>
@@ -1882,6 +1954,143 @@
     </div>
   </div>
 
+  <!-- =========================================================================
+       MODAL: + ADD NEW PRODUCT
+       ========================================================================= -->
+  <div class="modal-backdrop" id="addProductBackdrop"></div>
+  <div class="modal-dialog" id="addProductModal" style="max-width: 560px; padding: 0; overflow: hidden; border-radius: 18px;">
+    <div style="background: linear-gradient(135deg, #03140e, #0c3c2e); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center;">
+      <strong style="font-size: 1rem;">➕ Add New Product</strong>
+      <button type="button" id="closeAddProductBtn" style="background:none;border:none;color:#fff;font-size:1.2rem;cursor:pointer;">✕</button>
+    </div>
+    <form id="addProductForm" style="padding: 16px 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;" onsubmit="return false;">
+      <div>
+        <label class="form-label-compact">SKU *</label>
+        <input type="text" id="addProdSku" class="form-input-compact" placeholder="e.g. SK-2001" required>
+      </div>
+      <div>
+        <label class="form-label-compact">Barcode</label>
+        <input type="text" id="addProdBarcode" class="form-input-compact" placeholder="Optional barcode">
+      </div>
+      <div style="grid-column: span 2;">
+        <label class="form-label-compact">Product Name *</label>
+        <input type="text" id="addProdName" class="form-input-compact" placeholder="e.g. Pavizham Matta Rice 5Kg" required>
+      </div>
+      <div>
+        <label class="form-label-compact">Category *</label>
+        <select id="addProdCategory" class="form-input-compact"></select>
+      </div>
+      <div>
+        <label class="form-label-compact">Pack Unit</label>
+        <input type="text" id="addProdUnit" class="form-input-compact" value="Pack" placeholder="e.g. 500g, 1Kg, Pack">
+      </div>
+      <div>
+        <label class="form-label-compact">Wholesale Cost (₹)</label>
+        <input type="number" id="addProdCost" class="form-input-compact" min="0" step="0.01" value="0">
+      </div>
+      <div>
+        <label class="form-label-compact">MRP (₹)</label>
+        <input type="number" id="addProdMrp" class="form-input-compact" min="0" step="0.01" value="0">
+      </div>
+      <div>
+        <label class="form-label-compact">Selling Price (₹) *</label>
+        <input type="number" id="addProdPrice" class="form-input-compact" min="0" step="0.01" required>
+      </div>
+      <div>
+        <label class="form-label-compact">GST Slab (%)</label>
+        <select id="addProdGst" class="form-input-compact">
+          <option value="0">0% (Exempt)</option>
+          <option value="5">5%</option>
+          <option value="12">12%</option>
+          <option value="18">18%</option>
+          <option value="28">28%</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label-compact">HSN Code</label>
+        <input type="text" id="addProdHsn" class="form-input-compact" placeholder="e.g. 1006">
+      </div>
+      <div>
+        <label class="form-label-compact">Opening Stock *</label>
+        <input type="number" id="addProdStock" class="form-input-compact" min="0" value="10" required>
+      </div>
+      <div style="grid-column: span 2; display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelAddProductBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="saveAddProductBtn">✅ Save Product</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: EDIT PRODUCT DETAILS
+       ========================================================================= -->
+  <div class="modal-backdrop" id="editProductBackdrop"></div>
+  <div class="modal-dialog" id="editProductModal" style="max-width: 520px; padding: 0; overflow: hidden; border-radius: 18px;">
+    <div style="background: linear-gradient(135deg, #03140e, #0c3c2e); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center;">
+      <strong style="font-size: 1rem;">✏️ Edit Product</strong>
+      <button type="button" id="closeEditProductBtn" style="background:none;border:none;color:#fff;font-size:1.2rem;cursor:pointer;">✕</button>
+    </div>
+    <form id="editProductForm" style="padding: 16px 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;" onsubmit="return false;">
+      <input type="hidden" id="editProdId">
+      <div style="grid-column: span 2;">
+        <label class="form-label-compact">Product Name *</label>
+        <input type="text" id="editProdName" class="form-input-compact" required>
+      </div>
+      <div>
+        <label class="form-label-compact">Category *</label>
+        <select id="editProdCategory" class="form-input-compact"></select>
+      </div>
+      <div>
+        <label class="form-label-compact">Pack Unit</label>
+        <input type="text" id="editProdUnit" class="form-input-compact">
+      </div>
+      <div>
+        <label class="form-label-compact">Selling Price (₹) *</label>
+        <input type="number" id="editProdPrice" class="form-input-compact" min="0" step="0.01" required>
+      </div>
+      <div>
+        <label class="form-label-compact">MRP (₹)</label>
+        <input type="number" id="editProdMrp" class="form-input-compact" min="0" step="0.01">
+      </div>
+      <div>
+        <label class="form-label-compact">GST Slab (%)</label>
+        <select id="editProdGst" class="form-input-compact">
+          <option value="0">0% (Exempt)</option>
+          <option value="5">5%</option>
+          <option value="12">12%</option>
+          <option value="18">18%</option>
+          <option value="28">28%</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label-compact">HSN Code</label>
+        <input type="text" id="editProdHsn" class="form-input-compact">
+      </div>
+      <div style="grid-column: span 2; display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelEditProductBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="saveEditProductBtn">💾 Save Changes</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: RESET TO DEFAULTS CONFIRMATION
+       ========================================================================= -->
+  <div class="modal-backdrop" id="resetConfirmBackdrop"></div>
+  <div class="modal-dialog" id="resetDefaultsConfirmModal" style="max-width: 420px; padding: 0; overflow: hidden; border-radius: 16px;">
+    <div style="background: #991b1b; color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center;">
+      <strong>⚠️ Confirm Reset Stock to Defaults</strong>
+      <button type="button" id="closeResetConfirmBtn" style="background:none;border:none;color:#fff;font-size:1.1rem;cursor:pointer;">✕</button>
+    </div>
+    <div style="padding: 16px 18px; font-size: 0.88rem; color: #1f2937;">
+      <p style="margin: 0 0 14px;">This will clear local stock overrides and revert stock quantities to the default catalog values. Continue?</p>
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelResetConfirmBtn">Cancel</button>
+        <button type="button" class="btn btn-sm" id="confirmResetDefaultsBtn" style="background: #dc2626; color: #fff; font-weight: 800; border: none;">Yes, Reset to Defaults</button>
+      </div>
+    </div>
+  </div>
+
   </div>
   <!-- End of #erpMainAppWrapper -->
 
@@ -1907,9 +2116,9 @@
   <script src="js/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="js/products.js"></script>
-  <script src="js/erp-core.js?v=20261208"></script>
+  <script src="js/erp-core.js?v=20261207"></script>
   <script src="js/billing.js"></script>
-  <script src="js/inventory.js"></script>
+  <script src="js/inventory.js?v=20261207"></script>
 
 </body>
 </html>

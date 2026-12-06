@@ -8,8 +8,10 @@
   const ADMIN_EMAIL = "johnjoyraj@gmail.com";
   const MAX_APPROVED_STAFF = 3;
 
+  const toStaffKey = (email) => String(email || "").trim().toLowerCase().replace(/\./g, ",");
+
   function encodeEmailKey(email) {
-    return String(email || "").trim().toLowerCase().replace(/\./g, ",");
+    return toStaffKey(email);
   }
 
   function isAdminEmail(email) {
@@ -146,11 +148,19 @@
       email: cleanEmail,
       name: String(name || "").trim() || cleanEmail.split("@")[0],
       active: true,
-      addedAt: new Date().toISOString()
+      addedAt: Date.now()
     };
 
     await db.ref(`approved_staff/${key}`).set(record);
     return { key, ...record };
+  }
+
+  async function toggleBillingStaffActive(encodedKeyOrEmail, nextActive) {
+    const db = getDb();
+    if (!db) throw new Error("Firebase database not connected.");
+    const key = encodedKeyOrEmail.includes(",") ? encodedKeyOrEmail : toStaffKey(encodedKeyOrEmail);
+    await db.ref(`approved_staff/${key}`).update({ active: Boolean(nextActive) });
+    return true;
   }
 
   async function revokeBillingStaff(encodedKeyOrEmail) {
@@ -254,6 +264,7 @@
   global.ShalomGoogleAuth = {
     ADMIN_EMAIL,
     MAX_APPROVED_STAFF,
+    toStaffKey,
     encodeEmailKey,
     isAdminEmail,
     signInWithGoogle,
@@ -261,6 +272,7 @@
     signInFirebaseWithGsiToken,
     listApprovedStaff,
     approveBillingStaff,
+    toggleBillingStaffActive,
     revokeBillingStaff,
     checkBillingAccess,
     watchBillingAccess,

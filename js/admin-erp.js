@@ -16,6 +16,7 @@
     valSearch: "",
     valCategory: "ALL",
     valFilter: "ALL",
+    valLimit: 120,
     ledgerType: "ALL",
     ledgerSearch: "",
     ledgerShowZero: false,
@@ -78,6 +79,9 @@
   }
 
   function getProducts() {
+    if (typeof ShalomERPCore !== "undefined" && ShalomERPCore.getActiveCatalog) {
+      return ShalomERPCore.getActiveCatalog();
+    }
     return typeof SHALOM_PRODUCTS !== "undefined" && Array.isArray(SHALOM_PRODUCTS) ? SHALOM_PRODUCTS : [];
   }
 
@@ -1521,6 +1525,7 @@
     if (!stockCheckRows.length) loadStockCheckDraft();
     const products = getProducts();
     const movements = ShalomERPCore.getStockMovements();
+    const summary = ShalomERPCore.getInventorySummary ? ShalomERPCore.getInventorySummary(products) : null;
 
     let totalRetailVal = 0, totalUnits = 0, lowStockCount = 0;
     const byCat = {};
@@ -1534,7 +1539,7 @@
 
       totalUnits += qty;
       totalRetailVal += sellingVal;
-      if (qty <= meta.lowStockAlert) lowStockCount++;
+      if (qty <= 2) lowStockCount++;
 
       const cat = p.categoryName || p.category || "Other";
       if (!byCat[cat]) byCat[cat] = { cat, items: 0, units: 0, sellingVal: 0 };
@@ -1544,14 +1549,15 @@
 
       const matchSearch = !state.valSearch || p.name.toLowerCase().includes(state.valSearch) || (p.code || "").toLowerCase().includes(state.valSearch);
       const matchCat = state.valCategory === "ALL" || cat === state.valCategory;
-      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
+      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "LOW_STOCK" && qty <= 2);
       if (matchSearch && matchCat && matchFilter) {
         rows.push({ p, qty, meta, sellingPrice, sellingVal });
       }
     });
 
     const catOptions = Object.keys(byCat).sort().map(c => `<option value="${esc(c)}" ${state.valCategory === c ? "selected" : ""}>${esc(c)}</option>`).join("");
-    const tableRows = rows.slice(0, 120).map(({ p, qty, meta, sellingPrice, sellingVal }) => `
+    const shownCount = Math.min(state.valLimit, rows.length);
+    const tableRows = rows.slice(0, state.valLimit).map(({ p, qty, meta, sellingPrice, sellingVal }) => `
       <tr>
         <td><strong>${esc(p.name)}</strong><br><small style="color:#94a3b8;">${esc(p.code || p.id)} | HSN: ${esc(meta.hsnCode || "N/A")}</small></td>
         <td>${qty}</td>
@@ -1562,13 +1568,18 @@
 
     const movRows = movements.slice(0, 30).map(m => `
       <tr>
-        <td style="font-size:0.78rem;">${esc(m.date)}</td>
+        <td style="font-size:0.78rem; white-space:nowrap; min-width:96px;">${esc(m.date)}</td>
         <td><span class="kpi-badge ${m.qtyDelta >= 0 ? 'badge-receivable' : 'badge-payable'}">${esc(m.type)}</span></td>
         <td>${esc(m.productName)}</td>
         <td style="font-weight:700; color:${m.qtyDelta >= 0 ? '#34d399' : '#f87171'};">${m.qtyDelta >= 0 ? "+" : ""}${m.qtyDelta}</td>
         <td>${m.prevStock} → <strong>${m.newStock}</strong></td>
         <td style="font-size:0.78rem;">${esc(m.refNo || m.reason)}</td>
       </tr>`).join("");
+
+    const kpiSkus = summary ? summary.totalSkus : products.length;
+    const kpiIn = summary ? summary.inStock : products.filter(p => ShalomERPCore.getLiveStock(p) > 2).length;
+    const kpiLow = summary ? summary.lowStock : products.filter(p => { const q = ShalomERPCore.getLiveStock(p); return q > 0 && q <= 2; }).length;
+    const kpiOut = summary ? summary.outStock : products.filter(p => ShalomERPCore.getLiveStock(p) <= 0).length;
 
     el.innerHTML = `
       <div class="erp-card" style="margin-bottom:16px;">
@@ -1579,8 +1590,10 @@
         <div class="erp-kpi-strip" style="margin-top:12px;">
           <div class="erp-stat-pill"><span>Total Units</span><strong>${totalUnits.toLocaleString("en-IN")}</strong></div>
           <div class="erp-stat-pill"><span>Total Stock Selling Value</span><strong style="color:#34d399;">${fmt(totalRetailVal)}</strong></div>
-          <div class="erp-stat-pill"><span>Total SKUs</span><strong>${products.length.toLocaleString("en-IN")}</strong></div>
-          <div class="erp-stat-pill"><span>Low / Out of Stock</span><strong style="color:#fbbf24;">${lowStockCount} items</strong></div>
+          <div class="erp-stat-pill"><span>Total SKUs</span><strong>${kpiSkus.toLocaleString("en-IN")}</strong></div>
+          <div class="erp-stat-pill"><span>In Stock (&gt;2)</span><strong style="color:#34d399;">${kpiIn.toLocaleString("en-IN")}</strong></div>
+          <div class="erp-stat-pill"><span>Low Stock (1–2)</span><strong style="color:#fbbf24;">${kpiLow.toLocaleString("en-IN")}</strong></div>
+          <div class="erp-stat-pill"><span>Out of Stock (0)</span><strong style="color:#f87171;">${kpiOut.toLocaleString("en-IN")}</strong></div>
         </div>
       </div>
 
@@ -1603,14 +1616,17 @@
               <tbody id="valTableBody">${tableRows}</tbody>
             </table>
           </div>
-          <div id="valCountInfo" style="font-size:0.78rem; color:#94a3b8; margin-top:8px;">Showing top ${Math.min(120, rows.length)} of ${rows.length} matching items.</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
+            <div id="valCountInfo" style="font-size:0.78rem; color:#94a3b8;">Showing ${shownCount} of ${rows.length} matching items.</div>
+            <button type="button" id="valLoadMoreBtn" class="hero-btn" style="padding:5px 12px; font-size:0.78rem; display:${rows.length > state.valLimit ? 'inline-flex' : 'none'};" onclick="ShalomAdminERP.loadMoreValuation()">Load More (+120)</button>
+          </div>
         </div>
 
         <div class="erp-card">
           <h3 class="erp-card-title">🔄 Recent Stock Movement Audit Log (${movements.length})</h3>
           <div style="overflow-x:auto; max-height:480px;">
             <table class="erp-table">
-              <thead><tr><th>Date</th><th>Type</th><th>Product</th><th>Delta</th><th>Stock</th><th>Ref / Reason</th></tr></thead>
+              <thead><tr><th style="white-space:nowrap; min-width:96px;">Date</th><th>Type</th><th>Product</th><th>Delta</th><th>Stock</th><th>Ref / Reason</th></tr></thead>
               <tbody>${movRows || '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">No stock movements logged yet. Sales, purchases, and adjustments will appear here.</td></tr>'}</tbody>
             </table>
           </div>
@@ -1655,6 +1671,7 @@
   function updateValuationTableOnly() {
     const tbody = document.getElementById("valTableBody");
     const info = document.getElementById("valCountInfo");
+    const loadMoreBtn = document.getElementById("valLoadMoreBtn");
     if (!tbody) return renderValuationModule();
     const products = getProducts();
     const rows = [];
@@ -1666,10 +1683,10 @@
       const cat = p.categoryName || p.category || "Other";
       const matchSearch = !state.valSearch || p.name.toLowerCase().includes(state.valSearch) || (p.code || "").toLowerCase().includes(state.valSearch);
       const matchCat = state.valCategory === "ALL" || cat === state.valCategory;
-      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "LOW_STOCK" && qty <= meta.lowStockAlert);
+      const matchFilter = state.valFilter === "ALL" || (state.valFilter === "LOW_STOCK" && qty <= 2);
       if (matchSearch && matchCat && matchFilter) rows.push({ p, qty, meta, sellingPrice, sellingVal });
     });
-    tbody.innerHTML = rows.slice(0, 120).map(({ p, qty, meta, sellingPrice, sellingVal }) => `
+    tbody.innerHTML = rows.slice(0, state.valLimit).map(({ p, qty, meta, sellingPrice, sellingVal }) => `
       <tr>
         <td><strong>${esc(p.name)}</strong><br><small style="color:#94a3b8;">${esc(p.code || p.id)} | HSN: ${esc(meta.hsnCode || "N/A")}</small></td>
         <td>${qty}</td>
@@ -1677,7 +1694,8 @@
         <td><strong style="color:#34d399;">${fmt(sellingVal)}</strong></td>
         <td><button class="hero-btn" style="padding:4px 8px; font-size:0.75rem;" onclick="ShalomAdminERP.promptStockCostAdjust('${esc(p.id)}')">✏️ Adjust</button></td>
       </tr>`).join("");
-    if (info) info.textContent = `Showing top ${Math.min(120, rows.length)} of ${rows.length} matching items.`;
+    if (info) info.textContent = `Showing ${Math.min(state.valLimit, rows.length)} of ${rows.length} matching items.`;
+    if (loadMoreBtn) loadMoreBtn.style.display = rows.length > state.valLimit ? "inline-flex" : "none";
   }
 
   let adminScannerInstance = null;
@@ -2253,7 +2271,8 @@
     downloadPurchaseXLSTemplate,
     setDateFilter(from, to, tab) { state.dateFrom = from; state.dateTo = to; switchAdminTab(tab); },
     setFY(y) { state.fyStartYear = Number(y); state.dateFrom = ""; state.dateTo = ""; renderPnLModule(); },
-    setValFilter(k, v) { state[k] = v; if (k === "valSearch") updateValuationTableOnly(); else renderValuationModule(); },
+    setValFilter(k, v) { state[k] = v; state.valLimit = 120; if (k === "valSearch") updateValuationTableOnly(); else renderValuationModule(); },
+    loadMoreValuation() { state.valLimit += 120; updateValuationTableOnly(); },
     setLedgerFilter(k, v) {
       state[k] = v;
       if (k === "ledgerSearch") {

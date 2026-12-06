@@ -50,6 +50,8 @@ document.addEventListener('DOMContentLoaded', () => {
     search: '',
     category: 'all',
     status: 'all',
+    sortBy: 'default',
+    sortDir: 'asc',
     page: 1,
     pageSize: 100,
     selectedIds: new Set()
@@ -1428,18 +1430,31 @@ document.addEventListener('DOMContentLoaded', () => {
   // STOCK MANAGEMENT TABLE LOGIC (1,281 ITEMS)
   // =========================================================================
 
+  function syncCatalogFromCore() {
+    if (typeof ShalomERPCore === 'undefined' || !ShalomERPCore.getActiveCatalog) return;
+    const synced = ShalomERPCore.getActiveCatalog(SHALOM_PRODUCTS);
+    SHALOM_PRODUCTS.length = 0;
+    synced.forEach(item => SHALOM_PRODUCTS.push(item));
+  }
+
   function updateKpis() {
-    let inStock = 0;
-    let lowStock = 0;
-    let outStock = 0;
+    const summary = (typeof ShalomERPCore !== 'undefined' && ShalomERPCore.getInventorySummary)
+      ? ShalomERPCore.getInventorySummary(SHALOM_PRODUCTS)
+      : (() => {
+          let inStock = 0, lowStock = 0, outStock = 0;
+          SHALOM_PRODUCTS.forEach(p => {
+            if (p.stock <= 0) outStock++;
+            else if (p.stock <= 2) lowStock++;
+            else inStock++;
+          });
+          return { totalSkus: SHALOM_PRODUCTS.length, inStock, lowStock, outStock };
+        })();
 
-    SHALOM_PRODUCTS.forEach(p => {
-      if (p.stock <= 0) outStock++;
-      else if (p.stock <= 2) lowStock++;
-      else inStock++;
-    });
+    const { totalSkus, inStock, lowStock, outStock } = summary;
+    const navCountEl = document.getElementById('navStockCount');
+    if (navCountEl) navCountEl.textContent = totalSkus.toLocaleString('en-IN');
 
-    if (el.kpiTotalItems) el.kpiTotalItems.textContent = SHALOM_PRODUCTS.length.toLocaleString('en-IN');
+    if (el.kpiTotalItems) el.kpiTotalItems.textContent = totalSkus.toLocaleString('en-IN');
     if (el.kpiInStock) el.kpiInStock.textContent = inStock.toLocaleString('en-IN');
     if (el.kpiLowStock) el.kpiLowStock.textContent = lowStock.toLocaleString('en-IN');
     if (el.kpiOutStock) el.kpiOutStock.textContent = outStock.toLocaleString('en-IN');
@@ -1452,7 +1467,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const lowTab = el.erpStatusTabs.querySelector('[data-status="low"]');
       const outTab = el.erpStatusTabs.querySelector('[data-status="out"]');
 
-      if (allTab) allTab.textContent = `All (${SHALOM_PRODUCTS.length})`;
+      if (allTab) allTab.textContent = `All (${totalSkus})`;
       if (inTab) inTab.textContent = `In Stock (${inStock})`;
       if (lowTab) lowTab.textContent = `Low Stock (${lowStock})`;
       if (outTab) outTab.textContent = `Out of Stock (${outStock})`;
@@ -1461,8 +1476,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function populateCategoryDropdown() {
     if (!el.erpCategorySelect) return;
-    el.erpCategorySelect.innerHTML = '<option value="all">All 18 Categories (1,281 Items)</option>' +
-      SHALOM_CATEGORIES.map(cat => `<option value="${cat.id}">${cat.name} (${cat.totalCount})</option>`).join('');
+    const total = SHALOM_PRODUCTS.length.toLocaleString('en-IN');
+    el.erpCategorySelect.innerHTML = `<option value="all">All ${SHALOM_CATEGORIES.length} Categories (${total} Items)</option>` +
+      SHALOM_CATEGORIES.map(cat => {
+        const cnt = SHALOM_PRODUCTS.filter(p => p.category === cat.id).length;
+        return `<option value="${cat.id}">${cat.name} (${cnt})</option>`;
+      }).join('');
   }
 
   function populatePosItemSelect() {
@@ -1500,6 +1519,16 @@ document.addEventListener('DOMContentLoaded', () => {
       );
     }
 
+    if (stockState.sortBy !== 'default') {
+      const dir = stockState.sortDir === 'desc' ? -1 : 1;
+      result = [...result].sort((a, b) => {
+        if (stockState.sortBy === 'price') return ((Number(a.price) || 0) - (Number(b.price) || 0)) * dir;
+        if (stockState.sortBy === 'stock') return ((Number(a.stock) || 0) - (Number(b.stock) || 0)) * dir;
+        if (stockState.sortBy === 'code') return String(a.code || '').localeCompare(String(b.code || '')) * dir;
+        return String(a.name || '').localeCompare(String(b.name || '')) * dir;
+      });
+    }
+
     return result;
   }
 
@@ -1518,14 +1547,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageItems = filtered.slice(startIdx, endIdx);
 
     if (el.erpItemCountDisplay) {
+      const totalActive = SHALOM_PRODUCTS.length.toLocaleString('en-IN');
       el.erpItemCountDisplay.textContent = totalFiltered === 0 
         ? 'No matching items' 
-        : `Showing items ${startIdx + 1} to ${endIdx} of ${totalFiltered} filtered (Total 1,281)`;
+        : `Showing items ${startIdx + 1} to ${endIdx} of ${totalFiltered} filtered (Total ${totalActive})`;
     }
 
     if (el.erpPaginationInfo) {
       el.erpPaginationInfo.textContent = `Page ${stockState.page} of ${totalPages} • Total ${totalFiltered} items`;
     }
+    const pageJumpInput = document.getElementById('erpPageJumpInput');
+    if (pageJumpInput) {
+      pageJumpInput.max = totalPages;
+      pageJumpInput.value = stockState.page;
+    }
+
+    ['code', 'name', 'price', 'stock'].forEach(col => {
+      const ind = document.getElementById('sortInd' + col.charAt(0).toUpperCase() + col.slice(1));
+      if (ind) ind.textContent = stockState.sortBy === col ? (stockState.sortDir === 'asc' ? '▲' : '▼') : '';
+    });
 
     if (el.erpPrevPageBtn) el.erpPrevPageBtn.disabled = (stockState.page <= 1);
     if (el.erpNextPageBtn) el.erpNextPageBtn.disabled = (stockState.page >= totalPages);
@@ -1578,7 +1618,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <button type="button" class="btn-save-mrp" data-id="${p.id}" title="Save MRP" style="padding:2px 6px;font-size:0.7rem;background:#059669;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:700;">💾</button>
             </div>
           </td>
-          <td>
+          <td style="white-space: nowrap;">
             <div style="display: inline-flex; align-items: center; gap: 4px; background: #f7faf8; border: 1.5px solid #d4e5dc; border-radius: 8px; padding: 2px 4px;">
               <button type="button" class="btn-stock-dec" data-id="${p.id}" style="width: 24px; height: 24px; border: none; background: #ffffff; font-weight: 800; cursor: pointer; border-radius: 4px;">−</button>
               <input type="number" class="stock-num-input" value="${p.stock}" min="0" data-id="${p.id}" style="width: 44px; text-align: center; border: none; background: transparent; font-weight: 800; outline: none;" />
@@ -1595,8 +1635,11 @@ document.addEventListener('DOMContentLoaded', () => {
             </span>
           </td>
           <td style="text-align: center; white-space: nowrap;">
-            <button type="button" class="btn btn-outline btn-sm btn-item-barcode" data-id="${p.id}" style="padding: 4px 8px; font-size: 0.74rem; font-weight: 700; border-color: #d4af37; color: #785a00;" title="Generate Code 128 Barcode via TEC-IT">
-              🏷️
+            <button type="button" class="btn btn-outline btn-sm btn-item-edit" data-id="${p.id}" style="padding: 4px 8px; font-size: 0.74rem; font-weight: 700; border-color: #0c3c2e; color: #0c3c2e;" title="Edit Product Name, Selling Price, Category, HSN & GST">
+              ✏️ Edit
+            </button>
+            <button type="button" class="btn btn-outline btn-sm btn-item-barcode" data-id="${p.id}" style="padding: 4px 8px; font-size: 0.74rem; font-weight: 700; border-color: #d4af37; color: #785a00; margin-left: 4px;" title="Generate Code 128 Barcode via TEC-IT">
+              🏷️ Barcode
             </button>
             <button type="button" class="btn btn-outline btn-sm btn-item-delete" data-id="${p.id}" style="padding: 4px 8px; font-size: 0.74rem; font-weight: 700; border-color: #ef4444; color: #dc2626; margin-left: 4px;" title="Delete Item">
               🗑️ Delete
@@ -1637,6 +1680,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (row) {
           row.style.backgroundColor = chk.checked ? '#f7fbf8' : '';
         }
+      });
+    });
+
+    // Single item edit button
+    el.erpTableBody.querySelectorAll('.btn-item-edit').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const p = SHALOM_PRODUCTS.find(x => x.id === id);
+        if (p) openEditProductModal(p);
       });
     });
 
@@ -2479,11 +2531,156 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     el.erpSaveStockBtn?.addEventListener('click', () => saveStockOverrides(true));
+
+    // Column sorting headers
+    document.querySelectorAll('.erp-sort-th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.getAttribute('data-sort');
+        if (stockState.sortBy === col) {
+          stockState.sortDir = stockState.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          stockState.sortBy = col;
+          stockState.sortDir = 'asc';
+        }
+        stockState.page = 1;
+        renderStockTable();
+      });
+    });
+
+    // Page jump
+    const doPageJump = () => {
+      const inp = document.getElementById('erpPageJumpInput');
+      if (!inp) return;
+      const totalPages = Math.ceil(getFilteredStockProducts().length / stockState.pageSize) || 1;
+      const target = Math.max(1, Math.min(totalPages, parseInt(inp.value, 10) || 1));
+      stockState.page = target;
+      renderStockTable();
+    };
+    document.getElementById('erpPageJumpBtn')?.addEventListener('click', doPageJump);
+    document.getElementById('erpPageJumpInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); doPageJump(); }
+    });
+
+    // Reset to Defaults confirmation modal
+    const resetModal = document.getElementById('resetDefaultsConfirmModal');
+    const resetBackdrop = document.getElementById('resetConfirmBackdrop');
+    const closeResetModal = () => {
+      resetModal?.classList.remove('open');
+      resetBackdrop?.classList.remove('visible');
+    };
     el.erpResetStockBtn?.addEventListener('click', () => {
-      if (confirm('Reset all stock overrides to defaults from SHALOM.xlsx?')) {
-        localStorage.removeItem(STOCK_STORAGE_KEY);
-        location.reload();
+      resetModal?.classList.add('open');
+      resetBackdrop?.classList.add('visible');
+    });
+    document.getElementById('closeResetConfirmBtn')?.addEventListener('click', closeResetModal);
+    document.getElementById('cancelResetConfirmBtn')?.addEventListener('click', closeResetModal);
+    document.getElementById('confirmResetDefaultsBtn')?.addEventListener('click', () => {
+      localStorage.removeItem(STOCK_STORAGE_KEY);
+      location.reload();
+    });
+
+    // + Add New Product Modal
+    const addModal = document.getElementById('addProductModal');
+    const addBackdrop = document.getElementById('addProductBackdrop');
+    const closeAddModal = () => { addModal?.classList.remove('open'); addBackdrop?.classList.remove('visible'); };
+    document.getElementById('erpOpenAddProductBtn')?.addEventListener('click', () => {
+      const catSel = document.getElementById('addProdCategory');
+      if (catSel && !catSel.options.length) {
+        catSel.innerHTML = SHALOM_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
       }
+      addModal?.classList.add('open');
+      addBackdrop?.classList.add('visible');
+    });
+    document.getElementById('closeAddProductBtn')?.addEventListener('click', closeAddModal);
+    document.getElementById('cancelAddProductBtn')?.addEventListener('click', closeAddModal);
+    document.getElementById('addProductForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const catId = document.getElementById('addProdCategory').value;
+      const catObj = SHALOM_CATEGORIES.find(c => c.id === catId);
+      const sku = document.getElementById('addProdSku').value.trim();
+      const name = document.getElementById('addProdName').value.trim();
+      const price = Number(document.getElementById('addProdPrice').value) || 0;
+      if (!sku || !name) return;
+      const prod = {
+        id: 'custom-' + Date.now(),
+        code: sku,
+        barcode: document.getElementById('addProdBarcode').value.trim() || sku,
+        name,
+        category: catId,
+        categoryName: catObj ? catObj.name : catId,
+        unit: document.getElementById('addProdUnit').value.trim() || 'Pack',
+        wholesaleCost: Number(document.getElementById('addProdCost').value) || 0,
+        mrp: Number(document.getElementById('addProdMrp').value) || price,
+        price,
+        gstRate: Number(document.getElementById('addProdGst').value) || 0,
+        hsnCode: document.getElementById('addProdHsn').value.trim(),
+        stock: Math.max(0, Number(document.getElementById('addProdStock').value) || 0)
+      };
+      if (typeof ShalomERPCore !== 'undefined' && ShalomERPCore.saveCustomProduct) {
+        await ShalomERPCore.saveCustomProduct(prod);
+      }
+      SHALOM_PRODUCTS.unshift({ ...prod, inStock: prod.stock > 0 });
+      updateKpis();
+      populateCategoryDropdown();
+      populatePosItemSelect();
+      renderStockTable();
+      closeAddModal();
+      document.getElementById('addProductForm').reset();
+      showToast(`Added "${name}" to inventory!`, 'success');
+    });
+
+    // Edit Product Modal
+    const editModal = document.getElementById('editProductModal');
+    const editBackdrop = document.getElementById('editProductBackdrop');
+    const closeEditModal = () => { editModal?.classList.remove('open'); editBackdrop?.classList.remove('visible'); };
+    window.openEditProductModal = (p) => {
+      const catSel = document.getElementById('editProdCategory');
+      if (catSel && !catSel.options.length) {
+        catSel.innerHTML = SHALOM_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      }
+      const meta = (typeof ShalomERPCore !== 'undefined' && ShalomERPCore.getProductCostMeta)
+        ? ShalomERPCore.getProductCostMeta(p)
+        : { gstRate: 0, hsnCode: '' };
+      document.getElementById('editProdId').value = p.id;
+      document.getElementById('editProdName').value = p.name || '';
+      if (catSel) catSel.value = p.category || SHALOM_CATEGORIES[0]?.id;
+      document.getElementById('editProdUnit').value = p.unit || 'Pack';
+      document.getElementById('editProdPrice').value = Number(p.price) || 0;
+      document.getElementById('editProdMrp').value = Number(p.mrp || p.price || 0);
+      document.getElementById('editProdGst').value = String(meta.gstRate || p.gstRate || 0);
+      document.getElementById('editProdHsn').value = meta.hsnCode || p.hsnCode || '';
+      editModal?.classList.add('open');
+      editBackdrop?.classList.add('visible');
+    };
+    document.getElementById('closeEditProductBtn')?.addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditProductBtn')?.addEventListener('click', closeEditModal);
+    document.getElementById('editProductForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editProdId').value;
+      const p = SHALOM_PRODUCTS.find(x => x.id === id);
+      if (!p) return;
+      const catId = document.getElementById('editProdCategory').value;
+      const catObj = SHALOM_CATEGORIES.find(c => c.id === catId);
+      const patch = {
+        name: document.getElementById('editProdName').value.trim(),
+        category: catId,
+        categoryName: catObj ? catObj.name : catId,
+        unit: document.getElementById('editProdUnit').value.trim() || 'Pack',
+        price: Number(document.getElementById('editProdPrice').value) || 0,
+        mrp: Number(document.getElementById('editProdMrp').value) || 0,
+        gstRate: Number(document.getElementById('editProdGst').value) || 0,
+        hsnCode: document.getElementById('editProdHsn').value.trim()
+      };
+      Object.assign(p, patch);
+      if (typeof ShalomERPCore !== 'undefined' && ShalomERPCore.saveProductEdit) {
+        await ShalomERPCore.saveProductEdit(id, patch);
+      }
+      updateKpis();
+      populateCategoryDropdown();
+      populatePosItemSelect();
+      renderStockTable();
+      closeEditModal();
+      showToast(`Updated "${p.name}"!`, 'success');
     });
     el.erpExportSyncBtn?.addEventListener('click', exportOrdersForExcelSync);
     document.getElementById('erpDeleteSelectedBtn')?.addEventListener('click', () => {
@@ -2960,6 +3157,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function init() {
     applyDeletedProductsFilter();
     loadStockOverrides();
+    syncCatalogFromCore();
     syncDeletedProductsFromCloud();
     updateKpis();
     populateCategoryDropdown();
@@ -2978,10 +3176,12 @@ document.addEventListener('DOMContentLoaded', () => {
     bindGlobalEvents();
     initCloudSyncUI();
 
-    // Auto-focus barcode input
-    setTimeout(() => {
-      el.posBarcodeInput?.focus();
-    }, 150);
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = (params.get('tab') || window.location.hash.replace('#', '') || 'stock').toLowerCase();
+    if (tabParam === 'pos') switchTab('posBillingView');
+    else if (tabParam === 'bills' || tabParam === 'history') switchTab('billHistoryView');
+    else if (tabParam === 'orders') switchTab('onlineOrdersView');
+    else switchTab('stockMasterView');
   }
 
   init();

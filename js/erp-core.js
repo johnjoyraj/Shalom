@@ -24,7 +24,10 @@
     OPENING_BALANCES: "shalom_opening_balances_v1",
     CASH_TRANSFERS: "shalom_cash_transfers_v1",
     CASH_DIFFERENCES: "shalom_cash_differences_v1",
-    ATTENDANCE: "shalom_staff_attendance_v1"
+    ATTENDANCE: "shalom_staff_attendance_v1",
+    CUSTOM_PRODUCTS: "shalom_custom_products_v1",
+    PRODUCT_EDITS: "shalom_product_edits_v1",
+    DELETED_PRODUCTS: "shalom_deleted_products_v1"
   };
 
   function safeReadJSON(key, fallback) {
@@ -731,6 +734,138 @@
     return record;
   }
 
+  // =========================================================================
+  // SINGLE SOURCE OF TRUTH: CATALOG, CUSTOM PRODUCTS, EDITS & STOCK COUNTS
+  // =========================================================================
+  function getCustomProducts() {
+    return safeReadJSON(KEYS.CUSTOM_PRODUCTS, []);
+  }
+
+  function getProductEdits() {
+    return safeReadJSON(KEYS.PRODUCT_EDITS, {});
+  }
+
+  function getDeletedProductIds() {
+    const arr = safeReadJSON(KEYS.DELETED_PRODUCTS, []);
+    return new Set(Array.isArray(arr) ? arr : []);
+  }
+
+  async function saveCustomProduct(prod) {
+    const list = getCustomProducts();
+    const id = prod.id || `custom-${Date.now()}`;
+    const record = {
+      id,
+      code: String(prod.code || id).trim(),
+      barcode: String(prod.barcode || prod.code || id).trim(),
+      name: String(prod.name || "").trim(),
+      category: prod.category || "kerala-food",
+      categoryName: prod.categoryName || "Kerala Food",
+      subCategory: prod.subCategory || "General",
+      unit: prod.unit || "Pack",
+      price: Number(prod.price) || 0,
+      mrp: Number(prod.mrp) || Number(prod.price) || 0,
+      wholesaleCost: Number(prod.wholesaleCost) || 0,
+      gstRate: Number(prod.gstRate) || 0,
+      hsnCode: String(prod.hsnCode || "").trim(),
+      stock: Math.max(0, Number(prod.stock) || 0),
+      inStock: (Number(prod.stock) || 0) > 0,
+      image: prod.image || "images/hero.jpg",
+      createdAt: new Date().toISOString()
+    };
+    const filtered = list.filter(p => p.id !== id);
+    filtered.unshift(record);
+    safeWriteJSON(KEYS.CUSTOM_PRODUCTS, filtered);
+    if (record.wholesaleCost > 0 || record.hsnCode || record.gstRate >= 0) {
+      await setProductCostOverride(id, {
+        wholesaleCost: record.wholesaleCost,
+        gstRate: record.gstRate,
+        hsnCode: record.hsnCode
+      });
+    }
+    await setLiveStock(id, record.stock);
+    await firebasePut("custom_products", id, record);
+    return record;
+  }
+
+  async function saveProductEdit(productId, patch) {
+    const edits = getProductEdits();
+    const prev = edits[productId] || {};
+    const merged = {
+      ...prev,
+      ...(patch.name !== undefined ? { name: String(patch.name).trim() } : {}),
+      ...(patch.category !== undefined ? { category: patch.category } : {}),
+      ...(patch.categoryName !== undefined ? { categoryName: patch.categoryName } : {}),
+      ...(patch.unit !== undefined ? { unit: String(patch.unit).trim() } : {}),
+      ...(patch.price !== undefined ? { price: Number(patch.price) || 0 } : {}),
+      ...(patch.mrp !== undefined ? { mrp: Number(patch.mrp) || 0 } : {}),
+      ...(patch.gstRate !== undefined ? { gstRate: Number(patch.gstRate) || 0 } : {}),
+      ...(patch.hsnCode !== undefined ? { hsnCode: String(patch.hsnCode).trim() } : {}),
+      updatedAt: new Date().toISOString()
+    };
+    edits[productId] = merged;
+    safeWriteJSON(KEYS.PRODUCT_EDITS, edits);
+    if (patch.gstRate !== undefined || patch.hsnCode !== undefined) {
+      await setProductCostOverride(productId, {
+        ...(patch.gstRate !== undefined ? { gstRate: Number(patch.gstRate) || 0 } : {}),
+        ...(patch.hsnCode !== undefined ? { hsnCode: String(patch.hsnCode).trim() } : {})
+      });
+    }
+    if (patch.mrp !== undefined) {
+      await setProductMrpOverride(productId, Number(patch.mrp) || 0);
+    }
+    await firebasePut("product_edits", productId, merged);
+    return merged;
+  }
+
+  function getActiveCatalog(baseList) {
+    const base = Array.isArray(baseList)
+      ? baseList
+      : (typeof SHALOM_PRODUCTS !== "undefined" && Array.isArray(SHALOM_PRODUCTS) ? SHALOM_PRODUCTS : []);
+    const custom = getCustomProducts();
+    const edits = getProductEdits();
+    const deleted = getDeletedProductIds();
+    const overrides = getStockOverrides();
+    const mrpSaved = safeReadJSON("shalom_mrp_overrides_v1", {});
+
+    const byId = new Map();
+    [...custom, ...base].forEach(p => {
+      if (!p || !p.id || deleted.has(p.id) || byId.has(p.id)) return;
+      const e = edits[p.id] || {};
+      const liveQty = overrides[p.id] !== undefined ? Math.max(0, Number(overrides[p.id]) || 0) : Math.max(0, Number(p.stock) || 0);
+      const mrpVal = e.mrp !== undefined ? Number(e.mrp) : (mrpSaved[p.id] !== undefined ? Number(mrpSaved[p.id]) : Number(p.mrp || p.price || 0));
+      byId.set(p.id, {
+        ...p,
+        ...e,
+        mrp: mrpVal,
+        stock: liveQty,
+        inStock: liveQty > 0
+      });
+    });
+    return Array.from(byId.values());
+  }
+
+  function getInventorySummary(baseList) {
+    const items = getActiveCatalog(baseList);
+    let inStock = 0, lowStock = 0, outStock = 0, totalUnits = 0, totalSellingValue = 0;
+    items.forEach(p => {
+      const qty = Math.max(0, Number(p.stock) || 0);
+      totalUnits += qty;
+      totalSellingValue += qty * (Number(p.price) || 0);
+      if (qty <= 0) outStock++;
+      else if (qty <= 2) lowStock++;
+      else inStock++;
+    });
+    return {
+      totalSkus: items.length,
+      inStock,
+      lowStock,
+      outStock,
+      lowOrOut: lowStock + outStock,
+      totalUnits,
+      totalSellingValue
+    };
+  }
+
   global.ShalomERPCore = {
     FIREBASE_BASE_URL,
     KEYS,
@@ -742,6 +877,12 @@
     getStockOverrides,
     getLiveStock,
     setLiveStock,
+    getCustomProducts,
+    getProductEdits,
+    saveCustomProduct,
+    saveProductEdit,
+    getActiveCatalog,
+    getInventorySummary,
     getStockMovements,
     recordStockMovement,
     syncStockMovementsFromCloud,
