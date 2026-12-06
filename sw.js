@@ -1,6 +1,6 @@
-// Shalom Kerala Stores - PWA Service Worker (v14)
+// Shalom Kerala Stores - PWA Service Worker (v15)
 // Full offline precaching for Storefront, POS Billing, Inventory ERP & Dashboard
-const CACHE_NAME = 'shalom-store-v14';
+const CACHE_NAME = 'shalom-store-v15';
 const PRECACHE_URLS = [
   './',
   'index.html',
