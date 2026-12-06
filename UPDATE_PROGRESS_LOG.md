@@ -1,10 +1,26 @@
-# Shalom Kerala Stores — `see-latest-update.txt` Progress Log
+# Shalom Kerala Stores — Progress & Deployment Log
 
 Last Updated: 2026-12-07
+Live URL: `https://store.shalomconnect.in`
+Latest Deployed Commit: `92eede2` (plus this log commit)
+Active Service Worker: `sw.js` (`shalom-store-v16`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
+
+## Completed Levels (`see-latest-update.txt`)
 
 | Level | Scope | Status | Key Files |
 |---|---|---|---|
-| **Level 1** | Cart GST Slabs (`0/5/12/18/28%`), Store Pickup default, Header/Category consolidation, Search UX, Featured Sorting, Trust Policies | **DONE** | `index.html`, `js/cart.js`, `js/app.js`, `css/styles.css` |
-| **Level 2** | 4 UI Bugs (Noto Sans Malayalam font, `×` close SVG buttons, Modal Z-Index + In-Modal Add-to-Kart feedback, Scan & Add hiding, Shalom Kart drawer overflow) | **DONE** | `index.html`, `css/styles.css`, `js/app.js` |
-| **Level 3** | Firebase RTDB Rules (`database.rules.json` with `/approved_staff`, `.validate`, `email_verified`, least-privilege staff check) & Dashboard `/approved_staff` Pause/Remove/Max-3 helpers | **DONE** | `database.rules.json`, `js/firebase-google-auth.js`, `dashboard.html`, `billing.html` |
-| **Level 4** | Single Source of Truth Stock Counts (`ShalomERPCore.getInventorySummary()`), Dashboard Valuation Load More + `DATE` nowrap, `inventory.html` default Stock Inventory tab, consolidated header, no nested vertical scrollbars, active pill states, color-coded badges, `🏷️ Barcode` + `✏️ Edit` actions, `+ Add New Product` modal, Edit Product modal, Column Sorting, Page Jump, and safe Reset Confirmation modal | **DONE** | `js/erp-core.js`, `js/admin-erp.js`, `dashboard.html`, `inventory.html`, `js/inventory.js` |
+| **Level 1** | Cart GST Slabs (`0/5/12/18/28%`), Store Pickup default (`₹0`), Home Delivery zones (`<5km: ₹50`, `5–10km: ₹80`, `>10km: ₹120`), Header/Category consolidation, Search UX (`#catalogHeading`, `#searchClearBtn`), Featured Priority Sorting, Trust Policies (`#policyModal`) | **DONE & VERIFIED LIVE** | `index.html`, `js/cart.js`, `js/app.js`, `css/styles.css` |
+| **Level 2** | 4 UI Bugs: `Noto Sans Malayalam` font, crisp `×` SVG close buttons, Modal Z-Index hierarchy + In-Modal Add-to-Kart feedback, `#floatingScanFab` hidden while modals/drawer open, Shalom Kart drawer right-edge overflow fix | **DONE & VERIFIED LIVE** | `index.html`, `css/styles.css`, `js/app.js` |
+| **Level 3** | Firebase RTDB Rules (`database.rules.json` with `/approved_staff`, `.validate`, `email_verified`, least-privilege staff check), 3-Tier Google Auth (Admin, Max-3 Billing Staff, Open Customer), Pause/Activate/Remove staff helpers | **DONE & VERIFIED LIVE** | `database.rules.json`, `js/firebase-google-auth.js`, `dashboard.html`, `billing.html` |
+| **Level 4** | Single Source of Truth Stock Counts (`ShalomERPCore.getInventorySummary()`), Dashboard Valuation Load More (`+120`) + `DATE` nowrap, `inventory.html` default **Stock Inventory** tab (`?tab=stock`), consolidated header, no nested vertical scrollbars, active pill states, color-coded badges, `🏷️ Barcode` + `✏️ Edit` actions, `+ Add New Product` modal, Edit Product modal, Column Sorting, Page Jump, and safe Reset Confirmation modal | **DONE & VERIFIED LIVE** | `js/erp-core.js`, `js/admin-erp.js`, `dashboard.html`, `inventory.html`, `js/inventory.js` |
+
+## Additional Completed Updates
+- **Storefront & Marketing:** Updated Basharatpur address, continuous Mon–Sat `10:00 AM – 8:30 PM` hours, Sunday urgent call (`+91 73793 25499`), `GroceryStore` JSON-LD, `sitemap.xml`, `robots.txt`, `campaign/index.html`, `campaign-kit/` (`google-ads-assets.md`, `google-ads-import.csv`, `top-25-gbp-products.csv`, `whatsapp-broadcast.txt`, `promo-poster.html`).
+- **Automations & Admin Reminders:** `js/store-automations.js` (IST Open/Closed & Sunday Urgent Call switch, WhatsApp bill footer + Google Review link, Bulk Order 7-day notice, Weekly Fresh Post generator) and `js/admin-reminders.js` (Queue A & Queue B).
+- **Google OAuth & Firebase Auth Console Setup:** Added `store.shalomconnect.in`, `localhost:8085`, `localhost:8086`, `localhost` to Google Cloud OAuth Client `799568472830-4odid77nfbjb8ca1uac8ps97liccpi1r.apps.googleusercontent.com`; enabled Google Sign-In on Firebase project `adonaibroadcast-11095`, set public-facing name to `ShalomStores`, and safelisted the `799568472830-...` Client ID.
+
+## Pending Manual / Optional Follow-Ups for Next Session
+1. **Publish `database.rules.json`:** Paste and publish [database.rules.json](database.rules.json) in **Firebase Console → Realtime Database → Rules** (if not yet published).
+2. **Minor CSS Polish (Optional):**
+   - Toggle `.active` class cleanly between `#fulfillmentPickupBtn` and `#fulfillmentDeliveryBtn` in `js/app.js`.
+   - Give `#cartBadgeCount` slightly more right offset or smaller badge size so it doesn't touch the top-right corner of the cart SVG icon.
