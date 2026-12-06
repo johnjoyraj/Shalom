@@ -144,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try { renderMainMenu(); } catch (e) { console.warn('Main menu error', e); }
     try { renderShopByCategoryStrip(); } catch (e) { console.warn('Shop by category error', e); }
     try { renderCategories(); } catch (e) { console.warn('Categories error', e); }
+    try { updateUnifiedCatalogCounts(); } catch (e) { console.warn('Counts error', e); }
     try { renderProducts(); } catch (e) { console.warn('Products error', e); }
     try { renderCustomerAuthUI(); } catch (e) { console.warn('Customer auth UI error', e); }
     try { initCustomerGoogleAuth(); } catch (e) { console.warn('Customer Google Auth error', e); }
@@ -216,11 +217,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function openStoreInfoModal() {
       infoModal?.classList.add('open');
       infoBackdrop?.classList.add('visible');
+      syncOverlayState();
     }
 
     function closeStoreInfoModal() {
       infoModal?.classList.remove('open');
       infoBackdrop?.classList.remove('visible');
+      syncOverlayState();
     }
 
     openInfoBtn?.addEventListener('click', openStoreInfoModal);
@@ -486,12 +489,67 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
+   * Phase 2 Helpers: Active Catalog, Currency Formatting, Title Case
+   */
+  function getActiveCatalogProducts() {
+    return SHALOM_PRODUCTS.filter(p => p.inStock && Number(p.stock) > 0);
+  }
+
+  function updateUnifiedCatalogCounts() {
+    const active = getActiveCatalogProducts();
+    const heroEl = document.getElementById('heroCatalogCount');
+    if (heroEl) heroEl.textContent = `${active.length.toLocaleString('en-IN')}+`;
+
+    const foodCats = new Set(['kerala-food', 'snacks', 'masalas-spices', 'rice-items', 'oils-ghee', 'beverages', 'grains-flours', 'fish-meat', 'pickles-condiments', 'sweets-bakery', 'raw-items-produce']);
+    const churchCats = new Set(['church-articles', 'books-bibles', 'kerala-clothing']);
+    const statCats = new Set(['stationery', 'electronics', 'household-cleaning', 'healthcare-items', 'cookware']);
+
+    const foodCount = active.filter(p => foodCats.has(p.category)).length;
+    const churchCount = active.filter(p => churchCats.has(p.category)).length;
+    const statCount = active.filter(p => statCats.has(p.category)).length;
+
+    const fFood = document.getElementById('footerCountFood');
+    const fChurch = document.getElementById('footerCountChurch');
+    const fStat = document.getElementById('footerCountStationery');
+    if (fFood) fFood.textContent = `${foodCount} items`;
+    if (fChurch) fChurch.textContent = `${churchCount} items`;
+    if (fStat) fStat.textContent = `${statCount} items`;
+  }
+
+  function formatINR(amount) {
+    const num = Math.round((Number(amount) || 0) * 100) / 100;
+    const hasPaise = Math.abs(num % 1) > 0.001;
+    return `₹${num.toLocaleString('en-IN', {
+      minimumFractionDigits: hasPaise ? 2 : 0,
+      maximumFractionDigits: 2
+    })}`;
+  }
+
+  function formatTitleCase(str) {
+    if (!str) return '';
+    const keepUpper = new Set(['USB', 'GB', 'MB', 'LED', 'LCD', 'A3', 'A4', 'A5', 'PC', 'UPI', 'WM', 'MRP', 'GST', 'KG', 'GM', 'ML', 'L']);
+    const smallWords = new Set(['and', 'or', 'of', 'in', 'with', 'for', 'to', 'the', 'a', 'an']);
+    return String(str).split(/\s+/).map((word, idx) => {
+      if (!word) return '';
+      const cleanUpper = word.toUpperCase();
+      if (keepUpper.has(cleanUpper)) return cleanUpper;
+      if (/^\d+(w|g|gm|kg|ml|l|pcs|pc)$/i.test(word)) {
+        return word.replace(/[a-zA-Z]+$/, m => m.toUpperCase() === 'W' ? 'W' : m.toLowerCase());
+      }
+      const lower = word.toLowerCase();
+      if (idx > 0 && smallWords.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    }).join(' ');
+  }
+
+  /**
    * Render Category Pills in Catalog Section
    */
   function renderCategories() {
     if (!elements.categoryTabs) return;
 
-    const inStockTotal = SHALOM_PRODUCTS.filter(p => p.inStock && p.stock > 0).length;
+    const activeProducts = getActiveCatalogProducts();
+    const inStockTotal = activeProducts.length;
     const allPill = {
       id: 'all',
       name: 'All Items',
@@ -500,7 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const categories = [allPill, ...SHALOM_CATEGORIES.map(c => {
-      const availableCount = SHALOM_PRODUCTS.filter(p => p.category === c.id && p.inStock && p.stock > 0).length;
+      const availableCount = activeProducts.filter(p => p.category === c.id).length;
       return { ...c, totalCount: availableCount };
     })];
 
@@ -522,34 +580,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
-   * Render Sub-Category Filter Pills
+   * Render Sub-Category Filter Pills (shown only when a specific category is selected)
    */
   function renderSubCategories() {
     if (!elements.subCategoryPills) return;
 
-    let subCats = [];
     if (state.currentCategory === 'all') {
-      subCats = [
-        'All Items',
-        'In Stock Ready',
-        'Snacks',
-        'Masalas & Spices',
-        'Rice Items',
-        'Church Articles',
-        'Kerala Clothing',
-        'Fish & Meat',
-        'Books & Bibles',
-        'Edible Oils & Ghee',
-        'Healthcare Items',
-        'Electronics'
-      ];
-    } else {
-      const catObj = SHALOM_CATEGORIES.find(c => c.id === state.currentCategory);
-      if (catObj && catObj.subCategories) {
-        subCats = [`All ${catObj.name}`, ...catObj.subCategories.map(sc => sc.name)];
-      } else {
-        subCats = ['All Items'];
-      }
+      elements.subCategoryPills.style.display = 'none';
+      elements.subCategoryPills.innerHTML = '';
+      return;
+    }
+
+    elements.subCategoryPills.style.display = 'flex';
+    const catObj = SHALOM_CATEGORIES.find(c => c.id === state.currentCategory);
+    let subCats = ['All Items'];
+    if (catObj && catObj.subCategories) {
+      subCats = [`All ${catObj.name}`, ...catObj.subCategories.map(sc => sc.name)];
     }
 
     elements.subCategoryPills.innerHTML = subCats.map(sc => {
@@ -579,7 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   function getFilteredProducts() {
     // Only available in-stock items are shown on store index page (sold-out items are hidden)
-    let result = SHALOM_PRODUCTS.filter(p => p.inStock && p.stock > 0);
+    let result = getActiveCatalogProducts();
 
     // Filter by Main Category
     if (state.currentCategory !== 'all') {
@@ -624,7 +670,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Sort
-    if (state.sortBy === 'price-asc') {
+    if (state.sortBy === 'featured') {
+      const priorityRank = {
+        'snacks': 1, 'masalas-spices': 2, 'rice-items': 3, 'oils-ghee': 4,
+        'beverages': 5, 'grains-flours': 6, 'fish-meat': 7, 'pickles-condiments': 8,
+        'sweets-bakery': 9, 'raw-items-produce': 10, 'kerala-food': 11,
+        'church-articles': 12, 'books-bibles': 13, 'kerala-clothing': 14,
+        'cookware': 15, 'healthcare-items': 16, 'household-cleaning': 17,
+        'stationery': 18, 'electronics': 19
+      };
+      result = [...result].sort((a, b) => {
+        const fa = a.featured ? 0 : 1;
+        const fb = b.featured ? 0 : 1;
+        if (fa !== fb) return fa - fb;
+        const ra = priorityRank[a.category] || 50;
+        const rb = priorityRank[b.category] || 50;
+        if (ra !== rb) return ra - rb;
+        return (b.stock || 0) - (a.stock || 0);
+      });
+    } else if (state.sortBy === 'price-asc') {
       result = [...result].sort((a, b) => a.price - b.price);
     } else if (state.sortBy === 'price-desc') {
       result = [...result].sort((a, b) => b.price - a.price);
@@ -643,6 +707,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderProducts(append = false) {
     const allFiltered = getFilteredProducts();
     const totalCount = allFiltered.length;
+
+    const catalogHeadingEl = document.getElementById('catalogHeading');
+    if (catalogHeadingEl) {
+      if (state.searchQuery) {
+        catalogHeadingEl.textContent = `Results for "${state.searchQuery}" (${totalCount})`;
+      } else {
+        catalogHeadingEl.textContent = 'Featured Products';
+      }
+    }
 
     if (elements.productCount) {
       elements.productCount.textContent = `Showing ${Math.min(state.page * state.pageSize, totalCount)} of ${totalCount} Shalom items`;
@@ -683,8 +756,14 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'badge-heritage' 
         : (['grains-flours', 'healthcare-items', 'raw-items-produce', 'rice-items'].includes(product.category) ? 'badge-nature' : 'badge-hot');
 
+      const displayTitle = formatTitleCase(product.name);
+      const cardImg = product.image || 'images/hero.jpg';
+
       return `
         <div class="product-card text-only-card ${!isStockAvailable ? 'item-out-of-stock' : ''}" data-product-id="${product.id}">
+          <div class="card-thumb-wrap">
+            <img src="${cardImg}" alt="${displayTitle}" class="card-thumb-img" loading="lazy" onerror="this.src='images/hero.jpg'" />
+          </div>
           <div class="card-top-bar">
             <span class="card-cat-badge ${badgeType}">
               ${product.subCategory}
@@ -703,7 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="card-cat-name">${product.categoryName}</span>
             </div>
 
-            <h3 class="product-title" title="${product.name}">${product.name}</h3>
+            <h3 class="product-title" title="${displayTitle}">${displayTitle}</h3>
 
             <div class="card-meta-row">
               <span class="card-unit-badge">📦 ${product.unit || 'Pack'}</span>
@@ -789,10 +868,23 @@ document.addEventListener('DOMContentLoaded', () => {
       elements.cartBadgeCount.classList.add('bounce-badge');
     }
     if (elements.cartNavTotal) {
-      elements.cartNavTotal.textContent = `₹${totals.grandTotal.toLocaleString('en-IN')}`;
+      elements.cartNavTotal.textContent = formatINR(totals.grandTotal);
     }
 
-    // Drawer Delivery Radio Sync
+    // Drawer Fulfillment & Delivery Zone Sync
+    const pickupBtn = document.getElementById('fulfillmentPickupBtn');
+    const deliveryBtn = document.getElementById('fulfillmentDeliveryBtn');
+    const zonesBox = document.getElementById('drawerDeliveryZones');
+    if (pickupBtn && deliveryBtn) {
+      const isPickup = cart.fulfillmentMethod === 'pickup';
+      pickupBtn.style.background = isPickup ? 'var(--emerald-700)' : '#fff';
+      pickupBtn.style.color = isPickup ? '#fff' : '#374151';
+      pickupBtn.style.borderColor = isPickup ? 'var(--emerald-700)' : '#d1d5db';
+      deliveryBtn.style.background = !isPickup ? 'var(--emerald-700)' : '#fff';
+      deliveryBtn.style.color = !isPickup ? '#fff' : '#374151';
+      deliveryBtn.style.borderColor = !isPickup ? 'var(--emerald-700)' : '#d1d5db';
+      if (zonesBox) zonesBox.style.display = isPickup ? 'none' : 'block';
+    }
     if (elements.deliverySelectDrawer) {
       const radios = elements.deliverySelectDrawer.querySelectorAll('input[name="drawerDelivery"]');
       radios.forEach(r => {
@@ -851,12 +943,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Totals in Drawer
-    if (elements.cartDrawerSubtotal) elements.cartDrawerSubtotal.textContent = `₹${totals.subtotal.toLocaleString('en-IN')}`;
-    if (elements.cartDrawerGst) elements.cartDrawerGst.textContent = `₹${totals.gst.toLocaleString('en-IN')}`;
-    if (elements.cartDrawerDelivery) {
-      elements.cartDrawerDelivery.textContent = totals.deliveryFee === 0 ? 'FREE (Pick from Store)' : `₹${totals.deliveryFee}`;
+    if (elements.cartDrawerSubtotal) elements.cartDrawerSubtotal.textContent = formatINR(totals.subtotal);
+    if (elements.cartDrawerGst) elements.cartDrawerGst.textContent = formatINR(totals.gst);
+    const gstBreakdownEl = document.getElementById('cartDrawerGstBreakdown');
+    if (gstBreakdownEl) {
+      if (totals.gst > 0 && totals.slabBreakdown) {
+        const lines = Object.keys(totals.slabBreakdown)
+          .map(Number)
+          .filter(r => r > 0 && totals.slabBreakdown[r].gst > 0)
+          .map(r => {
+            const s = totals.slabBreakdown[r];
+            return `${r}% GST: CGST ${formatINR(s.cgst)} + SGST ${formatINR(s.sgst)}`;
+          });
+        gstBreakdownEl.innerHTML = lines.join('<br>');
+        gstBreakdownEl.style.display = lines.length ? 'block' : 'none';
+      } else {
+        gstBreakdownEl.innerHTML = '';
+        gstBreakdownEl.style.display = 'none';
+      }
     }
-    if (elements.cartDrawerGrandTotal) elements.cartDrawerGrandTotal.textContent = `₹${totals.grandTotal.toLocaleString('en-IN')}`;
+    if (elements.cartDrawerDelivery) {
+      elements.cartDrawerDelivery.textContent = totals.deliveryFee === 0 ? 'Store Pickup (Free)' : formatINR(totals.deliveryFee);
+    }
+    if (elements.cartDrawerGrandTotal) elements.cartDrawerGrandTotal.textContent = formatINR(totals.grandTotal);
 
     // Coupon Tag
     if (elements.cartDrawerDiscountRow && elements.cartDrawerDiscount) {
@@ -894,17 +1003,17 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   function updateBillingSummary() {
     const totals = shalomCart.getTotals();
-    if (elements.billingSubtotal) elements.billingSubtotal.textContent = `₹${totals.subtotal.toLocaleString('en-IN')}`;
-    if (elements.billingGst) elements.billingGst.textContent = `₹${totals.gst.toLocaleString('en-IN')}`;
+    if (elements.billingSubtotal) elements.billingSubtotal.textContent = formatINR(totals.subtotal);
+    if (elements.billingGst) elements.billingGst.textContent = formatINR(totals.gst);
     if (elements.billingDelivery) {
-      elements.billingDelivery.textContent = totals.deliveryFee === 0 ? 'FREE (Pick from Store)' : `₹${totals.deliveryFee}`;
+      elements.billingDelivery.textContent = totals.deliveryFee === 0 ? 'Store Pickup (Free)' : formatINR(totals.deliveryFee);
     }
-    if (elements.billingGrandTotal) elements.billingGrandTotal.textContent = `₹${totals.grandTotal.toLocaleString('en-IN')}`;
+    if (elements.billingGrandTotal) elements.billingGrandTotal.textContent = formatINR(totals.grandTotal);
 
     if (elements.billingDiscountRow && elements.billingDiscount) {
       if (totals.discount > 0) {
         elements.billingDiscountRow.style.display = 'flex';
-        elements.billingDiscount.textContent = `- ₹${totals.discount.toLocaleString('en-IN')}`;
+        elements.billingDiscount.textContent = `- ${formatINR(totals.discount)}`;
       } else {
         elements.billingDiscountRow.style.display = 'none';
       }
@@ -912,7 +1021,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Toggle address requirement based on pickup
     if (elements.addressGroup) {
-      if (shalomCart.selectedDelivery === 'pickup') {
+      if (shalomCart.fulfillmentMethod === 'pickup') {
         elements.addressGroup.style.display = 'none';
       } else {
         elements.addressGroup.style.display = 'block';
@@ -944,16 +1053,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function syncOverlayState() {
+    const hasOpenModal = !!(
+      document.querySelector('.modal-dialog.open') ||
+      document.querySelector('.cart-drawer.open') ||
+      document.querySelector('.modal-backdrop.visible') ||
+      document.querySelector('.cart-drawer-backdrop.visible')
+    );
+    if (hasOpenModal) {
+      document.body.classList.add('overlay-open');
+    } else {
+      document.body.classList.remove('overlay-open');
+    }
+  }
+
   function openCartDrawer() {
     elements.cartDrawer.classList.add('open');
     elements.cartDrawerBackdrop.classList.add('visible');
     document.body.style.overflow = 'hidden';
+    syncOverlayState();
   }
 
   function closeCartDrawer() {
     elements.cartDrawer.classList.remove('open');
     elements.cartDrawerBackdrop.classList.remove('visible');
     document.body.style.overflow = '';
+    syncOverlayState();
   }
 
   /**
@@ -974,12 +1099,12 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="quickview-badges-row">
             <span class="card-cat-badge ${badgeType}">${product.subCategory}</span>
             <span class="card-stock-pill ${isStockAvailable ? 'stock-pill-in' : 'stock-pill-out'}">
-              ${isStockAvailable ? `In Stock (${product.stock} units in Gorakhpur)` : 'Re-ordering / Out of Stock'}
+              ${isStockAvailable ? `In Stock (${product.stock} ${Number(product.stock) === 1 ? 'unit' : 'units'} in Gorakhpur)` : 'Re-ordering / Out of Stock'}
             </span>
             ${discountPercentage > 0 ? `<span class="card-discount-pill">${discountPercentage}% OFF</span>` : ''}
           </div>
           <div class="origin-tag">📍 Shalom Kerala Stores • Gorakhpur, UP</div>
-          <h2 class="quickview-title">${product.name}</h2>
+          <h2 class="quickview-title">${formatTitleCase(product.name)}</h2>
           <div class="quickview-sku-meta">
             <span>SKU: <strong>${product.code}</strong></span> • 
             <span>Category: <strong>${product.categoryName}</strong></span> • 
@@ -1017,21 +1142,36 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
     `;
 
-    document.getElementById('modalAddToCartBtn')?.addEventListener('click', () => {
+    const addBtn = document.getElementById('modalAddToCartBtn');
+    addBtn?.addEventListener('click', () => {
       shalomCart.addItem(product, 1);
-      showToast(`Added ${product.name} (₹${product.price})!`, 'success');
-      closeQuickView();
+      if (addBtn) {
+        addBtn.classList.add('btn-added-feedback');
+        addBtn.innerHTML = '✓ Added to Kart';
+        setTimeout(() => {
+          if (addBtn) {
+            addBtn.classList.remove('btn-added-feedback');
+            addBtn.innerHTML = `Add to Kart (₹${product.price})`;
+          }
+        }, 1200);
+      }
+      showToast(`Added ${product.name} (₹${product.price}) to Kart!`, 'success');
+      setTimeout(() => {
+        closeQuickView();
+      }, 350);
     });
 
     elements.quickViewModal.classList.add('open');
     elements.quickViewBackdrop.classList.add('visible');
     document.body.style.overflow = 'hidden';
+    syncOverlayState();
   }
 
   function closeQuickView() {
     elements.quickViewModal.classList.remove('open');
     elements.quickViewBackdrop.classList.remove('visible');
     document.body.style.overflow = '';
+    syncOverlayState();
   }
 
   /**
@@ -1237,6 +1377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.custLoginModal?.classList.add('open');
     elements.custLoginBackdrop?.classList.add('visible');
     document.body.style.overflow = 'hidden';
+    syncOverlayState();
   }
 
   function closeCustomerLoginModal() {
@@ -1244,6 +1385,7 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.custLoginModal?.classList.remove('open');
     elements.custLoginBackdrop?.classList.remove('visible');
     document.body.style.overflow = '';
+    syncOverlayState();
   }
 
   function initCustomerGoogleAuth() {
@@ -1310,6 +1452,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeCompleteModal = () => {
       completeModal?.classList.remove('open');
       completeBackdrop?.classList.remove('visible');
+      syncOverlayState();
     };
     document.getElementById('closeCustCompleteBtn')?.addEventListener('click', closeCompleteModal);
     document.getElementById('skipCustCompleteBtn')?.addEventListener('click', closeCompleteModal);
@@ -1651,6 +1794,7 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.mobileScannerModal?.classList.add('open');
     elements.mobileScannerBackdrop?.classList.add('visible');
     document.body.style.overflow = 'hidden';
+    syncOverlayState();
     startMobileScanner();
   }
 
@@ -1659,6 +1803,7 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.mobileScannerModal?.classList.remove('open');
     elements.mobileScannerBackdrop?.classList.remove('visible');
     document.body.style.overflow = '';
+    syncOverlayState();
     if (elements.scannedProductCardContainer) {
       elements.scannedProductCardContainer.style.display = 'none';
     }
@@ -1892,12 +2037,14 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.ordersModal.classList.add('open');
     elements.ordersModalBackdrop.classList.add('visible');
     document.body.style.overflow = 'hidden';
+    syncOverlayState();
   }
 
   function closeOrdersModal() {
     elements.ordersModal.classList.remove('open');
     elements.ordersModalBackdrop.classList.remove('visible');
     document.body.style.overflow = '';
+    syncOverlayState();
   }
 
   /**
@@ -2186,16 +2333,96 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
    * Bind DOM Events
    */
   function bindEvents() {
-    // Search
+    // Search + Clear + Enter Scroll
     let searchTimeout;
+    const searchClearBtn = document.getElementById('searchClearBtn');
     elements.searchInput?.addEventListener('input', (e) => {
+      const val = e.target.value;
+      if (searchClearBtn) searchClearBtn.style.display = val.length > 0 ? 'inline-block' : 'none';
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(() => {
-        state.searchQuery = e.target.value.trim();
+        state.searchQuery = val.trim();
         state.page = 1;
         renderProducts();
       }, 200);
     });
+
+    elements.searchInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        state.searchQuery = e.target.value.trim();
+        state.page = 1;
+        renderProducts();
+        document.getElementById('productsCatalogSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    searchClearBtn?.addEventListener('click', () => {
+      if (elements.searchInput) elements.searchInput.value = '';
+      searchClearBtn.style.display = 'none';
+      state.searchQuery = '';
+      state.page = 1;
+      renderProducts();
+      elements.searchInput?.focus();
+    });
+
+    // Fulfillment Toggle (Store Pickup vs Home Delivery)
+    document.getElementById('fulfillmentPickupBtn')?.addEventListener('click', () => {
+      shalomCart.setFulfillmentMethod('pickup');
+    });
+    document.getElementById('fulfillmentDeliveryBtn')?.addEventListener('click', () => {
+      shalomCart.setFulfillmentMethod('delivery');
+    });
+
+    // Guest Checkout Fallback
+    document.getElementById('guestCheckoutContinueBtn')?.addEventListener('click', () => {
+      closeCustomerLoginModal();
+      openBillingCheckoutView();
+    });
+
+    // Store Policy Modals
+    const policyData = {
+      privacy: {
+        title: 'Privacy Policy',
+        html: `<p><strong>Shalom Kerala Stores</strong> (Gorakhpur, UP) respects your privacy. We collect only the name, WhatsApp phone number, email, and delivery address required to fulfill your grocery and devotional orders and generate GST tax invoices.</p><p style="margin-top:10px;">Your data is stored securely in Google Firebase and never sold or shared with third-party marketers. For data removal requests, email <strong>shalomkeralagkp@gmail.com</strong> or call <strong>+91 73793 25499</strong>.</p>`
+      },
+      terms: {
+        title: 'Terms & Conditions',
+        html: `<p>By placing an order at <strong>store.shalomconnect.in</strong>, you agree that all prices are in Indian Rupees (INR) and subject to local availability at our Basharatpur, Gorakhpur store.</p><p style="margin-top:10px;">Fresh Friday/Saturday arrivals (sea fish, kappa, Kerala bananas) and bulk/catering orders require advance confirmation. Official UPI payments are accepted strictly at <strong>7379325499@ybl</strong>.</p>`
+      },
+      refund: {
+        title: 'Return & Refund Policy',
+        html: `<p>Unopened, non-perishable packaged groceries, books, and church articles may be exchanged or refunded within <strong>48 hours</strong> of purchase at our Basharatpur counter with the original bill.</p><p style="margin-top:10px;">Perishable items (fresh sea fish, tapioca, bananas) must be inspected at the time of pickup or delivery. Approved UPI refunds are processed within 2–3 business days.</p>`
+      },
+      shipping: {
+        title: 'Shipping & Delivery Policy',
+        html: `<p><strong>Store Pickup:</strong> Always FREE from Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur (Mon–Sat, 10:00 AM – 8:30 PM).</p><p style="margin-top:10px;"><strong>Gorakhpur Home Delivery:</strong> &lt; 5 km: <strong>₹50</strong> &bull; 5–10 km: <strong>₹80</strong> &bull; &gt; 10 km: <strong>₹120</strong>. Same-day delivery for orders placed before 6:00 PM.</p>`
+      }
+    };
+    const policyModal = document.getElementById('policyModal');
+    const policyBackdrop = document.getElementById('policyModalBackdrop');
+    const closePolicyModal = () => {
+      policyModal?.classList.remove('open');
+      policyBackdrop?.classList.remove('visible');
+      syncOverlayState();
+    };
+    document.querySelectorAll('.policy-open-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const key = btn.getAttribute('data-policy');
+        const info = policyData[key];
+        if (!info) return;
+        const t = document.getElementById('policyModalTitle');
+        const b = document.getElementById('policyModalBody');
+        if (t) t.textContent = info.title;
+        if (b) b.innerHTML = info.html;
+        policyModal?.classList.add('open');
+        policyBackdrop?.classList.add('visible');
+        syncOverlayState();
+      });
+    });
+    document.getElementById('closePolicyModalBtn')?.addEventListener('click', closePolicyModal);
+    policyBackdrop?.addEventListener('click', closePolicyModal);
 
     // Sort
     elements.sortSelect?.addEventListener('change', (e) => {
