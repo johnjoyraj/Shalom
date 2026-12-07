@@ -9,3 +9,11 @@ android/app/build/
 *.aab
 postgres_config.json
 .env
+.env.*
+!.env.example
+contacts.xlsx
+sample_whatsapp_contacts.xlsx
+BROADCAST_LISTS/
+backups/
+ops_automation_state.json
+Sample.pdf
