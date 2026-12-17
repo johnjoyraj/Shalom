@@ -1,13 +1,15 @@
 # Shalom Kerala Stores — Progress & Deployment Log
 
-Last Updated: 2026-12-07
+Last Updated: 2026-12-17
 Live URL: `https://store.shalomconnect.in`
-Latest Deployed Commit: `92eede2` (plus this log commit)
-Active Service Worker: `sw.js` (`shalom-store-v16`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
+Latest Deployed Commit: `2ee3050` (plus this log commit)
+Active Service Worker: `sw.js` (`shalom-store-v17`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
 
 ## Completed Levels (`see-latest-update.txt`)
 
 | Level | Scope | Status | Key Files |
+|---|---|---|---|
+| **Staff Stock Check** | Billing Stock Check modal, multi-match search across full active catalog, per-UID auto-saved/recoverable drafts (`localStorage` + `/stock_check_drafts/{uid}`), `canEditMrp` permission flag in `/approved_staff` & RTDB rules, Admin approval/rejection/history & staff/date filters, counting-staff identity preserved in `stock_movements`, 9/9 RTDB emulator tests passing, RTDB rules published to `adonaibroadcast-11095` | **DEPLOYED & EMULATOR-VERIFIED (Live Auth E2E Pending Google Sign-In)** | `billing.html`, `dashboard.html`, `database.rules.json`, `js/admin-erp.js`, `js/firebase-google-auth.js`, `tests/stock-check-rtdb.emulator.test.js`, `sw.js` |
 |---|---|---|---|
 | **Level 1** | Cart GST Slabs (`0/5/12/18/28%`), Store Pickup default (`₹0`), Home Delivery zones (`<5km: ₹50`, `5–10km: ₹80`, `>10km: ₹120`), Header/Category consolidation, Search UX (`#catalogHeading`, `#searchClearBtn`), Featured Priority Sorting, Trust Policies (`#policyModal`) | **DONE & VERIFIED LIVE** | `index.html`, `js/cart.js`, `js/app.js`, `css/styles.css` |
 | **Level 2** | 4 UI Bugs: `Noto Sans Malayalam` font, crisp `×` SVG close buttons, Modal Z-Index hierarchy + In-Modal Add-to-Kart feedback, `#floatingScanFab` hidden while modals/drawer open, Shalom Kart drawer right-edge overflow fix | **DONE & VERIFIED LIVE** | `index.html`, `css/styles.css`, `js/app.js` |
