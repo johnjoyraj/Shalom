@@ -81,6 +81,11 @@
       }
     },
 
+    "system_backups": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'"
+    },
+
     "stock_check": {
       ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
       "$recordId": {

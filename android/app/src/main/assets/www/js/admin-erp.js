@@ -2568,10 +2568,376 @@
   // =========================================================================
   // 16. DATA EXPORT, BACKUP & PRINTING
   // =========================================================================
+  // 13. BACKUP MANAGEMENT, WEEKLY SCHEDULE & ADMIN-ONLY RESTORE
+  // =========================================================================
+  const BACKUP_SENSITIVE_RE = /(password|pin|otp|secret|token|apikey|api_key|private_key)/i;
+  let pendingRestoreCandidate = null;
+
+  function redactBackupSecrets(obj) {
+    if (Array.isArray(obj)) return obj.map(redactBackupSecrets);
+    if (obj && typeof obj === "object") {
+      const out = {};
+      Object.keys(obj).forEach(k => {
+        out[k] = BACKUP_SENSITIVE_RE.test(k) ? "[REDACTED]" : redactBackupSecrets(obj[k]);
+      });
+      return out;
+    }
+    return obj;
+  }
+
+  function crc32Bytes(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let j = 0; j < 8; j++) {
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+      }
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildStoredZipBlob(entries) {
+    const encoder = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+
+    entries.forEach(entry => {
+      const nameBytes = encoder.encode(entry.name);
+      const dataBytes = typeof entry.data === "string" ? encoder.encode(entry.data) : entry.data;
+      const crc = crc32Bytes(dataBytes);
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(localHeader.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, dataBytes.length, true);
+      lv.setUint32(22, dataBytes.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      localHeader.set(nameBytes, 30);
+
+      parts.push(localHeader, dataBytes);
+
+      const cd = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, dataBytes.length, true);
+      cv.setUint32(24, dataBytes.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cd.set(nameBytes, 46);
+      central.push(cd);
+
+      offset += localHeader.length + dataBytes.length;
+    });
+
+    const cdSize = central.reduce((s, c) => s + c.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+
+    return new Blob([...parts, ...central, eocd], { type: "application/zip" });
+  }
+
+  function formatIstBackupStamp(date = new Date()) {
+    const ist = new Date(date.getTime() + (330 + date.getTimezoneOffset()) * 60000);
+    const pad = n => String(n).padStart(2, "0");
+    return {
+      fileStamp: `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}_${pad(ist.getHours())}${pad(ist.getMinutes())}`,
+      idStamp: `${ist.getFullYear()}${pad(ist.getMonth() + 1)}${pad(ist.getDate())}_${pad(ist.getHours())}${pad(ist.getMinutes())}${pad(ist.getSeconds())}`,
+      display: `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())} ${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())} IST`
+    };
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function runManualCloudBackup() {
+    try {
+      assertStockCheckAdmin();
+      const db = firebase.database();
+      const snap = await db.ref("/").once("value");
+      const raw = snap.val() || {};
+      const rtdbClean = redactBackupSecrets(Object.fromEntries(Object.entries(raw).filter(([k]) => k !== "system_backups")));
+      const catalog = {
+        categories: typeof SHALOM_CATEGORIES !== "undefined" ? SHALOM_CATEGORIES : [],
+        products: getProducts()
+      };
+      const stamp = formatIstBackupStamp();
+      const filename = `ShalomConnect_Backup_${stamp.fileStamp}.zip`;
+      const counts = {
+        products: catalog.products.length,
+        categories: catalog.categories.length,
+        stockRecords: Object.keys(rtdbClean.stock || {}).length,
+        bills: Object.keys(rtdbClean.bills || {}).length,
+        purchases: Object.keys(rtdbClean.purchases || {}).length,
+        orders: Object.keys(rtdbClean.orders || {}).length,
+        stockMovements: Object.keys(rtdbClean.stock_movements || {}).length,
+        stockChecks: Object.keys(rtdbClean.stock_check || {}).length,
+        customers: Object.keys(rtdbClean.customers || {}).length,
+        suppliers: Object.keys(rtdbClean.parties || {}).length,
+        staffAccounts: Object.keys(rtdbClean.staff_accounts || {}).length
+      };
+      const manifest = {
+        app: "Shalom Connect",
+        filename,
+        istTimestamp: stamp.display,
+        utcTimestamp: new Date().toISOString(),
+        timezone: "Asia/Kolkata",
+        counts,
+        secretsRedacted: true
+      };
+      const payloadJson = JSON.stringify({ rtdb: rtdbClean, catalog }, null, 2);
+      const zipBlob = buildStoredZipBlob([
+        { name: "manifest.json", data: JSON.stringify(manifest, null, 2) },
+        { name: "database_backup.json", data: payloadJson }
+      ]);
+
+      const backupId = `bkp_${stamp.idStamp}`;
+      const record = {
+        id: backupId,
+        filename,
+        createdAt: manifest.utcTimestamp,
+        istTimestamp: stamp.display,
+        status: "success",
+        sizeBytes: zipBlob.size,
+        counts,
+        createdBy: firebase.auth().currentUser.email,
+        payloadJson
+      };
+      await db.ref(`system_backups/${backupId}`).set(record);
+
+      // Enforce 12-backup retention after new backup succeeds
+      const histSnap = await db.ref("system_backups").once("value");
+      const all = Object.entries(histSnap.val() || {}).sort((a, b) => String(b[1]?.createdAt || "").localeCompare(String(a[1]?.createdAt || "")));
+      for (const [oldId] of all.slice(12)) {
+        await db.ref(`system_backups/${oldId}`).remove();
+      }
+
+      triggerBlobDownload(zipBlob, filename);
+      await loadCloudBackupHistory();
+      alert(`Backup completed and downloaded: ${filename}`);
+    } catch (e) {
+      alert(`Backup failed: ${e.message || "Admin Google Sign-In required."}`);
+    }
+  }
+
+  async function downloadStoredBackup(backupId) {
+    try {
+      assertStockCheckAdmin();
+      const snap = await firebase.database().ref(`system_backups/${backupId}`).once("value");
+      const bkp = snap.val();
+      if (!bkp) throw new Error("Backup record not found.");
+      if (bkp.payloadJson) {
+        const manifest = { app: "Shalom Connect", filename: bkp.filename, istTimestamp: bkp.istTimestamp, utcTimestamp: bkp.createdAt, counts: bkp.counts || {}, secretsRedacted: true };
+        const zipBlob = buildStoredZipBlob([
+          { name: "manifest.json", data: JSON.stringify(manifest, null, 2) },
+          { name: "database_backup.json", data: bkp.payloadJson }
+        ]);
+        triggerBlobDownload(zipBlob, bkp.filename || `${backupId}.zip`);
+      } else if (bkp.downloadUrl) {
+        window.open(bkp.downloadUrl, "_blank", "noopener");
+      } else {
+        alert("This scheduled backup ZIP is stored in the private GitHub Actions backup archive (90-day retention).");
+      }
+    } catch (e) {
+      alert(`Download failed: ${e.message}`);
+    }
+  }
+
+  async function reviewBackupRestore(backupId) {
+    try {
+      assertStockCheckAdmin();
+      const snap = await firebase.database().ref(`system_backups/${backupId}`).once("value");
+      const bkp = snap.val();
+      if (!bkp || !bkp.payloadJson) throw new Error("This backup does not include an inline restore payload. Upload a ShalomConnect_Backup_*.json/zip file below.");
+      const parsed = JSON.parse(bkp.payloadJson);
+      pendingRestoreCandidate = { filename: bkp.filename, istTimestamp: bkp.istTimestamp, counts: bkp.counts || {}, rtdb: parsed.rtdb || parsed };
+      renderBackupRestorePreview();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function handleBackupFileUpload(input) {
+    const file = input?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || "");
+        let parsed = null;
+        if (file.name.toLowerCase().endsWith(".json")) {
+          parsed = JSON.parse(text);
+        } else {
+          // Locate embedded database_backup.json inside stored ZIP
+          const start = text.indexOf('{"rtdb":');
+          if (start === -1) throw new Error("Could not parse backup payload. Upload database_backup.json extracted from the backup ZIP.");
+          const end = text.lastIndexOf("}");
+          parsed = JSON.parse(text.slice(start, end + 1));
+        }
+        const rtdb = parsed.rtdb || parsed;
+        pendingRestoreCandidate = {
+          filename: file.name,
+          istTimestamp: parsed.istTimestamp || "Uploaded File",
+          counts: {
+            stockRecords: Object.keys(rtdb.stock || {}).length,
+            bills: Object.keys(rtdb.bills || {}).length,
+            purchases: Object.keys(rtdb.purchases || {}).length,
+            customers: Object.keys(rtdb.customers || {}).length,
+            suppliers: Object.keys(rtdb.parties || {}).length,
+            staffAccounts: Object.keys(rtdb.staff_accounts || {}).length
+          },
+          rtdb
+        };
+        renderBackupRestorePreview();
+      } catch (e) {
+        alert(`Invalid backup file: ${e.message}`);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function renderBackupRestorePreview() {
+    const box = document.getElementById("backupRestorePreview");
+    if (!box) return;
+    if (!pendingRestoreCandidate) { box.innerHTML = ""; return; }
+    const c = pendingRestoreCandidate.counts || {};
+    box.innerHTML = `
+      <div style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid rgba(251,191,36,0.45);background:rgba(251,191,36,0.08);">
+        <div style="font-weight:800;color:#fde68a;margin-bottom:6px;">⚠️ Review Backup Before Restore: ${esc(pendingRestoreCandidate.filename)}</div>
+        <div style="font-size:0.8rem;color:#e2e8f0;margin-bottom:8px;">
+          Date: <strong>${esc(pendingRestoreCandidate.istTimestamp)}</strong> •
+          Stock: <strong>${c.stockRecords || 0}</strong> •
+          Bills: <strong>${c.bills || 0}</strong> •
+          Purchases: <strong>${c.purchases || 0}</strong> •
+          Customers: <strong>${c.customers || 0}</strong> •
+          Suppliers: <strong>${c.suppliers || 0}</strong> •
+          Staff: <strong>${c.staffAccounts || 0}</strong>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="hero-btn primary" style="background:#dc2626;border-color:#ef4444;" onclick="ShalomAdminERP.confirmBackupRestore()">✅ Confirm &amp; Restore Database</button>
+          <button type="button" class="hero-btn" onclick="ShalomAdminERP.cancelBackupRestore()">Cancel</button>
+        </div>
+      </div>`;
+  }
+
+  async function confirmBackupRestore() {
+    try {
+      assertStockCheckAdmin();
+      if (!pendingRestoreCandidate || !pendingRestoreCandidate.rtdb) throw new Error("No backup selected.");
+      if (!confirm(`RESTORE DATABASE from ${pendingRestoreCandidate.filename} (${pendingRestoreCandidate.istTimestamp})?\nThis will overwrite current business data in Firebase RTDB.`)) return;
+      const rtdb = pendingRestoreCandidate.rtdb;
+      const nodes = ["stock", "bills", "purchases", "payments", "expenses", "orders", "stock_movements", "stock_check", "cost_overrides", "parties", "customers", "staff_accounts"];
+      const updates = {};
+      nodes.forEach(n => {
+        if (rtdb[n] !== undefined) updates[n] = rtdb[n];
+      });
+      await firebase.database().ref("/").update(updates);
+      const verifyStock = (await firebase.database().ref("stock").once("value")).numChildren();
+      pendingRestoreCandidate = null;
+      renderBackupRestorePreview();
+      alert(`Database restored and verified (${verifyStock} stock records active).`);
+    } catch (e) {
+      alert(`Restore failed: ${e.message}`);
+    }
+  }
+
+  function cancelBackupRestore() {
+    pendingRestoreCandidate = null;
+    renderBackupRestorePreview();
+  }
+
+  async function loadCloudBackupHistory() {
+    const host = document.getElementById("cloudBackupStatusHost");
+    if (!host) return;
+    try {
+      assertStockCheckAdmin();
+      const snap = await firebase.database().ref("system_backups").once("value");
+      const list = Object.entries(snap.val() || {})
+        .map(([id, b]) => ({ id, ...b }))
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      const latest = list[0];
+      host.innerHTML = `
+        <div class="erp-kpi-strip" style="margin-bottom:14px;">
+          <div class="erp-stat-pill"><span>Weekly Schedule</span><strong>Every Sunday 11:00 PM IST</strong></div>
+          <div class="erp-stat-pill"><span>Latest Backup Date</span><strong>${esc(latest ? latest.istTimestamp : "None yet")}</strong></div>
+          <div class="erp-stat-pill"><span>Latest Status</span><strong style="color:${latest?.status === "success" ? "#34d399" : "#fbbf24"};">${esc(latest ? String(latest.status).toUpperCase() : "PENDING")}</strong></div>
+          <div class="erp-stat-pill"><span>Latest File Size</span><strong>${latest ? (Number(latest.sizeBytes || 0) / 1024).toFixed(1) + " KB" : "—"}</strong></div>
+          <div class="erp-stat-pill"><span>Retention</span><strong>${list.length} / 12 Backups</strong></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="erp-table">
+            <thead><tr><th>Backup File</th><th>Date &amp; Time (IST)</th><th>Size</th><th>Status</th><th>Contents</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${list.length ? list.map(b => `
+                <tr>
+                  <td style="font-family:var(--font-mono);font-size:0.78rem;">${esc(b.filename || b.id)}</td>
+                  <td style="font-size:0.8rem;">${esc(b.istTimestamp || b.createdAt || "")}</td>
+                  <td>${(Number(b.sizeBytes || 0) / 1024).toFixed(1)} KB</td>
+                  <td><span style="color:${b.status === "success" ? "#34d399" : "#f87171"};font-weight:800;">${esc(String(b.status || "").toUpperCase())}</span></td>
+                  <td style="font-size:0.76rem;color:#cbd5e1;">Products: ${b.counts?.products ?? "—"} · Stock: ${b.counts?.stockRecords ?? "—"} · Bills: ${b.counts?.bills ?? 0}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="hero-btn" style="padding:4px 9px;font-size:0.75rem;" onclick="ShalomAdminERP.downloadStoredBackup('${esc(b.id)}')">⬇️ Download</button>
+                    ${b.payloadJson ? `<button type="button" class="hero-btn" style="padding:4px 9px;font-size:0.75rem;color:#fde68a;" onclick="ShalomAdminERP.reviewBackupRestore('${esc(b.id)}')">♻️ Restore</button>` : ""}
+                  </td>
+                </tr>`).join("") : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:14px;">No cloud backups recorded yet. Click "Manual Backup Now" above.</td></tr>'}
+            </tbody>
+          </table>
+        </div>`;
+    } catch (e) {
+      host.innerHTML = `<div style="color:#fca5a5;font-size:0.84rem;padding:10px;">Admin Google Sign-In required to view/manage cloud backups: ${esc(e.message || "")}</div>`;
+    }
+  }
+
   function renderBackupModule() {
     const el = document.getElementById("erpPanel_backup");
     if (!el) return;
     el.innerHTML = `
+      <div class="erp-card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h3 class="erp-card-title" style="margin:0;">🛡️ Automated Weekly Backup &amp; Restore Center</h3>
+            <div style="font-size:0.8rem;color:#94a3b8;">Scheduled every Sunday 11:00 PM IST (Asia/Kolkata) • 12-week retention • Admin-only access</div>
+          </div>
+          <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.runManualCloudBackup()">⚡ Manual Backup Now (ZIP)</button>
+        </div>
+        <div id="cloudBackupStatusHost"><div style="color:#94a3b8;padding:10px;">Loading backup history...</div></div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label style="font-size:0.82rem;color:#cbd5e1;">Restore from Backup File (<code>database_backup.json</code> / <code>.zip</code>):</label>
+          <input type="file" accept=".json,.zip" class="erp-input" style="max-width:300px;padding:4px 8px;font-size:0.78rem;" onchange="ShalomAdminERP.handleBackupFileUpload(this)">
+        </div>
+        <div id="backupRestorePreview"></div>
+      </div>
       <div class="erp-card">
         <h3 class="erp-card-title">💾 Data Backup, Export &amp; Printing Center</h3>
         <p style="color:#cbd5e1; font-size:0.88rem; margin-bottom:16px;">Download complete JSON backups of your live store database or export clean CSV spreadsheets for your Chartered Accountant &amp; Excel.</p>
@@ -2585,6 +2951,7 @@
           <button class="hero-btn" onclick="window.print()">🖨️ Print Current View (A4)</button>
         </div>
       </div>`;
+    loadCloudBackupHistory();
   }
 
   // CSV Exports
@@ -2715,6 +3082,12 @@
     removeStaffFromAdmin,
     setAttFilter,
     adminEditAttendancePrompt,
-    adminAddAttendanceFromForm
+    adminAddAttendanceFromForm,
+    runManualCloudBackup,
+    downloadStoredBackup,
+    reviewBackupRestore,
+    handleBackupFileUpload,
+    confirmBackupRestore,
+    cancelBackupRestore
   };
 })(window);

@@ -1,0 +1,44 @@
+name: Shalom Connect Weekly Database Backup
+
+on:
+  schedule:
+    # Every Sunday at 11:00 PM IST (Asia/Kolkata = UTC+05:30 => 17:30 UTC)
+    - cron: '30 17 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  weekly-backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install google-auth
+        run: pip install --quiet google-auth
+
+      - name: Run Weekly Backup & Email Notification
+        env:
+          FIREBASE_PROJECT_ID: adonaibroadcast-11095
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          BACKUP_NOTIFY_EMAIL: ${{ secrets.BACKUP_NOTIFY_EMAIL }}
+        run: python backup_manager.py
+
+      - name: Upload Private Backup Artifact (12-Week / 90-Day Retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shalom-weekly-backup-${{ github.run_id }}
+          path: backups/ShalomConnect_Backup_*.zip
+          retention-days: 90

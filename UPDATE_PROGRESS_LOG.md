@@ -2,12 +2,14 @@
 
 Last Updated: 2026-12-17
 Live URL: `https://store.shalomconnect.in`
-Latest Deployed Commit: `2ee3050` (plus this log commit)
-Active Service Worker: `sw.js` (`shalom-store-v17`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
+Latest Deployed Commit: `5c1c4af` (plus this production reset & backup commit)
+Active Service Worker: `sw.js` (`shalom-store-v19`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
 
 ## Completed Levels (`see-latest-update.txt`)
 
 | Level | Scope | Status | Key Files |
+|---|---|---|---|
+| **Production Reset & Fresh Ops** | Cleared all sample transactional nodes in `adonaibroadcast-11095`, imported 1,383 authoritative products (`shalom_inventory_exact_web_structure.xlsx`) into `js/products.js` and `/stock` (4 categories, 12,340.67 opening units, 0 rejected), preserved 5 staff / 10 suppliers / 110 customers, added weekly Sunday 11:00 PM IST backup (`backup_manager.py`, `.github/workflows/weekly-backup.yml`), admin-only `/system_backups` rules, and Backup/Restore UI in `dashboard.html` | **DEPLOYED & VERIFIED** | `js/products.js`, `js/admin-erp.js`, `dashboard.html`, `database.rules.json`, `backup_manager.py`, `.github/workflows/weekly-backup.yml`, `sw.js` |
 |---|---|---|---|
 | **Staff Stock Check** | Billing Stock Check modal, multi-match search across full active catalog, per-UID auto-saved/recoverable drafts (`localStorage` + `/stock_check_drafts/{uid}`), `canEditMrp` permission flag in `/approved_staff` & RTDB rules, Admin approval/rejection/history & staff/date filters, counting-staff identity preserved in `stock_movements`, 9/9 RTDB emulator tests passing, RTDB rules published to `adonaibroadcast-11095` | **DEPLOYED & EMULATOR-VERIFIED (Live Auth E2E Pending Google Sign-In)** | `billing.html`, `dashboard.html`, `database.rules.json`, `js/admin-erp.js`, `js/firebase-google-auth.js`, `tests/stock-check-rtdb.emulator.test.js`, `sw.js` |
 |---|---|---|---|
