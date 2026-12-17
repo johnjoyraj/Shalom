@@ -2562,7 +2562,7 @@
   <script src="js/products.js"></script>
   <script src="js/erp-core.js?v=20261207"></script>
   <script src="js/admin-cost-data.js"></script>
-  <script src="js/admin-erp.js?v=20261217"></script>
+  <script src="js/admin-erp.js?v=20261217b"></script>
   <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202hi"></script>
   <script src="js/ops-dashboard-ui.js?v=20261202hi"></script>
@@ -2788,7 +2788,40 @@
     // ========================================================================
     // ADMIN AUTHENTICATION ENGINE
     // ========================================================================
+    let dashFirebaseAuthInitialized = false;
+    function initDashboardFirebaseAuthSync() {
+      if (dashFirebaseAuthInitialized) return;
+      if (typeof firebase === "undefined" || !firebase.auth || typeof ShalomGoogleAuth === "undefined") return;
+      dashFirebaseAuthInitialized = true;
+      ShalomGoogleAuth.consumeRedirectResult().catch(() => {});
+      firebase.auth().onAuthStateChanged((user) => {
+        if (!user || user.emailVerified !== true || !ShalomGoogleAuth.isAdminEmail(user.email)) return;
+        const email = String(user.email || "").toLowerCase();
+        const sessionData = {
+          user: email,
+          email: email,
+          role: "Administrator",
+          name: user.displayName || "John Joy Raj",
+          picture: user.photoURL || "",
+          loginTime: Date.now()
+        };
+        localStorage.setItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY, JSON.stringify(sessionData));
+        sessionStorage.setItem("shalom_erp_auth_session", JSON.stringify(sessionData));
+        if (!document.body.classList.contains("authenticated")) {
+          unlockDashboardInterface();
+          return;
+        }
+        if (typeof renderBillingStaffAccessCard === "function") {
+          renderBillingStaffAccessCard();
+        }
+        if (typeof ShalomAdminERP !== "undefined" && typeof ShalomAdminERP.loadPendingStaffStockChecks === "function" && document.getElementById("staffStockApprovalHost")) {
+          ShalomAdminERP.loadPendingStaffStockChecks();
+        }
+      });
+    }
+
     function checkAdminAuthentication() {
+      initDashboardFirebaseAuthSync();
       // Check existing ERP session or Dashboard Admin session
       const savedAdminSession = localStorage.getItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY) || sessionStorage.getItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
       const erpSession = sessionStorage.getItem("shalom_erp_auth_session");
@@ -2827,13 +2860,19 @@
       const clientId = localStorage.getItem("shalom_google_client_id") || "799568472830-4odid77nfbjb8ca1uac8ps97liccpi1r.apps.googleusercontent.com";
       window.google.accounts.id.initialize({
         client_id: clientId,
-        callback: (response) => {
+        callback: async (response) => {
           const errorBox = document.getElementById("authErrorBox");
           try {
             const payload = decodeJwtPayload(response.credential);
             const email = (payload.email || "").toLowerCase();
             if (email === "johnjoyraj@gmail.com") {
               if (errorBox) errorBox.style.display = "none";
+              if (typeof ShalomGoogleAuth !== "undefined") {
+                const linkedUser = await ShalomGoogleAuth.signInFirebaseWithGsiToken(response.credential);
+                if (!linkedUser) {
+                  await ShalomGoogleAuth.signInWithGoogle();
+                }
+              }
               const sessionData = {
                 user: email,
                 email: email,
@@ -2844,11 +2883,6 @@
               };
               localStorage.setItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY, JSON.stringify(sessionData));
               sessionStorage.setItem("shalom_erp_auth_session", JSON.stringify(sessionData));
-              if (typeof ShalomGoogleAuth !== "undefined") {
-                ShalomGoogleAuth.signInFirebaseWithGsiToken(response.credential).then(() => {
-                  renderBillingStaffAccessCard();
-                }).catch(() => {});
-              }
               unlockDashboardInterface();
             } else if (errorBox) {
               errorBox.innerHTML = "<strong>❌ Access Denied:</strong> Only authorized Admin account (johnjoyraj@gmail.com) is permitted.";

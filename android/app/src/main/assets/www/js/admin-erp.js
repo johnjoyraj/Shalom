@@ -1460,11 +1460,49 @@
     loadPendingStaffStockChecks();
   }
 
+  async function waitForFirebaseAuthAdminReady(timeoutMs = 2500) {
+    if (typeof firebase === "undefined" || !firebase.auth) return null;
+    const auth = firebase.auth();
+    if (auth.currentUser) return auth.currentUser;
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer = null;
+      let unsub = () => {};
+      const finish = (user) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        try { unsub(); } catch (e) {}
+        resolve(user || null);
+      };
+      timer = setTimeout(() => finish(auth.currentUser), timeoutMs);
+      unsub = auth.onAuthStateChanged((user) => finish(user));
+    });
+  }
+
+  async function reauthAdminGoogle() {
+    if (typeof ShalomGoogleAuth === "undefined" || typeof ShalomGoogleAuth.signInWithGoogle !== "function") {
+      alert("Google Authentication module is unavailable.");
+      return;
+    }
+    try {
+      const res = await ShalomGoogleAuth.signInWithGoogle();
+      if (res && res.redirected) return;
+      await loadPendingStaffStockChecks();
+      if (typeof window.renderBillingStaffAccessCard === "function") {
+        window.renderBillingStaffAccessCard();
+      }
+    } catch (e) {
+      alert(`Google Sign-In failed: ${e.message || "Unable to verify administrator session."}`);
+    }
+  }
+
   async function loadPendingStaffStockChecks() {
     const host = document.getElementById("staffStockApprovalHost");
     if (!host) return;
     host.innerHTML = '<div style="color:#94a3b8;padding:12px;">Loading staff submissions...</div>';
     try {
+      await waitForFirebaseAuthAdminReady();
       assertStockCheckAdmin();
       const ref = (typeof firebase !== "undefined" && firebase.database) ? firebase.database().ref("stock_check") : null;
       if (!ref) throw new Error("Firebase database is not initialized.");
@@ -1550,7 +1588,12 @@
 
       host.innerHTML = `<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals &amp; History</h3>${filtersHtml}<div style="overflow-x:auto;"><table class="erp-table"><thead><tr><th>Item / Barcode</th><th>Counted By</th><th>System → Physical</th><th>MRP</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
     } catch (e) {
-      host.innerHTML = `<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals &amp; History</h3><div style="color:#fca5a5;padding:12px;">Could not load submissions: ${esc(e.message || "Database access error")}</div>`;
+      const needsGoogleAuth = /verified administrator Google sign-in/i.test(String(e && e.message || ""));
+      host.innerHTML = `<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals &amp; History</h3>
+        <div style="color:#fca5a5;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span>Could not load submissions: ${esc(e.message || "Database access error")}</span>
+          ${needsGoogleAuth ? `<button type="button" class="hero-btn primary" style="padding:7px 14px;font-size:0.8rem;" onclick="ShalomAdminERP.reauthAdminGoogle()">🔑 Verify Google Admin Session</button>` : ""}
+        </div>`;
     }
   }
 
@@ -2650,6 +2693,8 @@
     rejectStaffStockCheck,
     approveAllStaffStockChecks,
     setStaffCheckFilter,
+    loadPendingStaffStockChecks,
+    reauthAdminGoogle,
     updateStockCheckQty,
     removeStockCheckRow,
     saveStockCheckDraft,
