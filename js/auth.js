@@ -261,16 +261,48 @@ const SHALOM_AUTH = {
     document.head.appendChild(style);
   },
 
-  checkExistingSession() {
+  async waitForFirebaseUser() {
+    if (typeof firebase === "undefined" || !firebase.apps || !firebase.apps.length || !firebase.auth) return null;
+    const auth = firebase.auth();
+    if (auth.currentUser) return auth.currentUser;
+    return new Promise((resolve) => {
+      let unsubscribe = null;
+      let settled = false;
+      const finish = (user) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if (unsubscribe) unsubscribe();
+        resolve(user);
+      };
+      const timeout = setTimeout(() => finish(null), 5000);
+      unsubscribe = auth.onAuthStateChanged(finish, () => finish(null));
+      if (settled && unsubscribe) unsubscribe();
+    });
+  },
+
+  async checkExistingSession() {
     try {
       const saved = sessionStorage.getItem(this.STORAGE_KEY);
       if (saved) {
-        const user = JSON.parse(saved);
-        if (user && user.email && user.email.toLowerCase() === this.AUTHORIZED_EMAIL.toLowerCase()) {
-          this.unlockInterface(user);
+        const savedUser = JSON.parse(saved);
+        const user = await this.waitForFirebaseUser();
+        if (savedUser && typeof savedUser.email === "string" &&
+            savedUser.email.toLowerCase() === this.AUTHORIZED_EMAIL.toLowerCase() &&
+            user && typeof user.email === "string" && user.emailVerified === true &&
+            user.email.toLowerCase() === this.AUTHORIZED_EMAIL.toLowerCase()) {
+          const session = {
+            email: user.email,
+            name: user.displayName || "John Joyraj",
+            picture: user.photoURL || "",
+            loginTime: savedUser.loginTime || Date.now()
+          };
+          sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(session));
+          this.unlockInterface(session);
           return;
         }
       }
+      sessionStorage.removeItem(this.STORAGE_KEY);
     } catch (e) {
       console.warn("Session check error:", e);
     }
@@ -388,7 +420,24 @@ const SHALOM_AUTH = {
     }
   },
 
-  handleCredentialResponse(response) {
+  async signInFirebaseUser(idToken) {
+    if (typeof firebase === "undefined" || !firebase.apps || !firebase.apps.length || !firebase.auth) {
+      throw new Error("Firebase Authentication is not initialized.");
+    }
+    const auth = firebase.auth();
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
+    const result = await auth.signInWithCredential(credential);
+    const user = result.user;
+    if (!user || typeof user.email !== "string" || user.emailVerified !== true ||
+        user.email.toLowerCase() !== this.AUTHORIZED_EMAIL.toLowerCase()) {
+      await auth.signOut();
+      throw new Error("Firebase did not verify the authorized administrator account.");
+    }
+    return user;
+  },
+
+  async handleCredentialResponse(response) {
     const alertBox = document.getElementById("authAlertBox");
     if (!response || !response.credential) {
       if (alertBox) {
@@ -409,15 +458,22 @@ const SHALOM_AUTH = {
 
     const userEmail = payload.email.toLowerCase().trim();
     if (userEmail === this.AUTHORIZED_EMAIL.toLowerCase().trim()) {
-      // ACCESS GRANTED
-      const userSession = {
-        email: payload.email,
-        name: payload.name || "John Joyraj",
-        picture: payload.picture || "",
-        loginTime: Date.now()
-      };
-      sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
-      this.unlockInterface(userSession);
+      try {
+        const firebaseUser = await this.signInFirebaseUser(response.credential);
+        const userSession = {
+          email: firebaseUser.email,
+          name: firebaseUser.displayName || payload.name || "John Joyraj",
+          picture: firebaseUser.photoURL || payload.picture || "",
+          loginTime: Date.now()
+        };
+        sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
+        this.unlockInterface(userSession);
+      } catch (e) {
+        if (alertBox) {
+          alertBox.textContent = `Firebase sign-in failed: ${e.message || "Please try again."}`;
+          alertBox.style.display = "block";
+        }
+      }
     } else {
       // ACCESS DENIED
       if (alertBox) {
@@ -490,6 +546,9 @@ const SHALOM_AUTH = {
 
   signOut() {
     sessionStorage.removeItem(this.STORAGE_KEY);
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length && firebase.auth) {
+      firebase.auth().signOut().catch((e) => console.warn("Firebase sign-out failed:", e));
+    }
     if (window.google && window.google.accounts && window.google.accounts.id) {
       window.google.accounts.id.disableAutoSelect();
     }

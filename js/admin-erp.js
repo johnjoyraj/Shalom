@@ -1444,6 +1444,340 @@
     );
   }
 
+  let staffCheckStatusFilter = "pending";
+  let staffCheckStaffFilter = "all";
+  let staffCheckDateFilter = "";
+
+  function setStaffCheckFilter(key, value) {
+    if (key === "status") staffCheckStatusFilter = String(value || "pending");
+    if (key === "staff") staffCheckStaffFilter = String(value || "all");
+    if (key === "date") staffCheckDateFilter = String(value || "");
+    if (key === "reset") {
+      staffCheckStatusFilter = "pending";
+      staffCheckStaffFilter = "all";
+      staffCheckDateFilter = "";
+    }
+    loadPendingStaffStockChecks();
+  }
+
+  async function loadPendingStaffStockChecks() {
+    const host = document.getElementById("staffStockApprovalHost");
+    if (!host) return;
+    host.innerHTML = '<div style="color:#94a3b8;padding:12px;">Loading staff submissions...</div>';
+    try {
+      assertStockCheckAdmin();
+      const ref = (typeof firebase !== "undefined" && firebase.database) ? firebase.database().ref("stock_check") : null;
+      if (!ref) throw new Error("Firebase database is not initialized.");
+      const snap = await ref.once("value");
+      const data = snap.val() || {};
+      const allRecords = Object.entries(data)
+        .filter(([, r]) => r && typeof r === "object")
+        .map(([id, r]) => ({ id, ...r }))
+        .sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+
+      const counts = {
+        all: allRecords.length,
+        pending: allRecords.filter(r => r.status === "pending").length,
+        approved: allRecords.filter(r => r.status === "approved").length,
+        rejected: allRecords.filter(r => r.status === "rejected").length
+      };
+      const staffNames = Array.from(new Set(allRecords.map(r => String(r.submittedBy || r.submittedByEmail || "Staff")))).sort();
+
+      const filtered = allRecords.filter(r => {
+        if (staffCheckStatusFilter !== "all" && r.status !== staffCheckStatusFilter) return false;
+        const staffLabel = String(r.submittedBy || r.submittedByEmail || "Staff");
+        if (staffCheckStaffFilter !== "all" && staffLabel !== staffCheckStaffFilter) return false;
+        if (staffCheckDateFilter && String(r.timestamp || "").slice(0, 10) !== staffCheckDateFilter) return false;
+        return true;
+      });
+
+      const filtersHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 12px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select class="erp-input" style="padding:6px 10px;font-size:0.8rem;" onchange="ShalomAdminERP.setStaffCheckFilter('status', this.value)">
+              <option value="pending" ${staffCheckStatusFilter === "pending" ? "selected" : ""}>Pending (${counts.pending})</option>
+              <option value="approved" ${staffCheckStatusFilter === "approved" ? "selected" : ""}>Approved (${counts.approved})</option>
+              <option value="rejected" ${staffCheckStatusFilter === "rejected" ? "selected" : ""}>Rejected (${counts.rejected})</option>
+              <option value="all" ${staffCheckStatusFilter === "all" ? "selected" : ""}>All Records (${counts.all})</option>
+            </select>
+            <select class="erp-input" style="padding:6px 10px;font-size:0.8rem;" onchange="ShalomAdminERP.setStaffCheckFilter('staff', this.value)">
+              <option value="all" ${staffCheckStaffFilter === "all" ? "selected" : ""}>All Staff</option>
+              ${staffNames.map(s => `<option value="${esc(s)}" ${staffCheckStaffFilter === s ? "selected" : ""}>${esc(s)}</option>`).join("")}
+            </select>
+            <input type="date" class="erp-input" style="padding:5px 10px;font-size:0.8rem;" value="${esc(staffCheckDateFilter)}" onchange="ShalomAdminERP.setStaffCheckFilter('date', this.value)">
+            ${(staffCheckStatusFilter !== "pending" || staffCheckStaffFilter !== "all" || staffCheckDateFilter)
+              ? `<button type="button" class="hero-btn" style="padding:5px 10px;font-size:0.76rem;" onclick="ShalomAdminERP.setStaffCheckFilter('reset')">Reset</button>`
+              : ""}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="font-size:0.82rem;color:#cbd5e1;">Showing <strong>${filtered.length}</strong> record(s)</span>
+            ${counts.pending > 0 ? `<button class="hero-btn primary" onclick="ShalomAdminERP.approveAllStaffStockChecks()">Approve All Pending (${counts.pending})</button>` : ""}
+          </div>
+        </div>`;
+
+      if (!filtered.length) {
+        host.innerHTML = `<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals &amp; History</h3>${filtersHtml}<div style="color:#94a3b8;padding:12px;">No matching staff stock checks.</div>`;
+        return;
+      }
+
+      const rowsHtml = filtered.map(r => {
+        const sysQty = Number(r.currentStock) || 0;
+        const phyQty = Number(r.actualStock) || 0;
+        const diff = phyQty - sysQty;
+        const diffColor = diff === 0 ? "#34d399" : diff > 0 ? "#38bdf8" : "#f87171";
+        const curMrp = Number(r.currentMrp) || 0;
+        const newMrp = Number(r.actualMrp) || 0;
+        const mrpChanged = Math.abs(newMrp - curMrp) > 0.001;
+        const statusColor = r.status === "approved" ? "#34d399" : r.status === "rejected" ? "#f87171" : "#fbbf24";
+        const auditNote = r.status === "approved"
+          ? `<div style="font-size:0.72rem;color:#94a3b8;">By ${esc(r.approvedBy || "")} @ ${esc((r.approvedAt || "").slice(0, 16).replace("T", " "))}</div>`
+          : r.status === "rejected"
+            ? `<div style="font-size:0.72rem;color:#94a3b8;">By ${esc(r.rejectedBy || "")} @ ${esc((r.rejectedAt || "").slice(0, 16).replace("T", " "))}</div>`
+            : "";
+        const actionHtml = r.status === "pending"
+          ? `<button class="hero-btn primary" style="padding:5px 8px;" onclick="ShalomAdminERP.approveStaffStockCheck('${r.id}')">Approve</button> <button class="hero-btn" style="padding:5px 8px;color:#f87171;" onclick="ShalomAdminERP.rejectStaffStockCheck('${r.id}')">Reject</button>`
+          : `<span style="font-size:0.75rem;color:#94a3b8;">Processed</span>`;
+        return `<tr>
+          <td><strong>${esc(r.productName || "")}</strong><br><small style="color:#94a3b8;">${esc(r.barcode || r.productId || "")}</small></td>
+          <td>${esc(r.submittedBy || "Staff")}${r.submittedByEmail ? `<br><small style="color:#94a3b8;">${esc(r.submittedByEmail)}</small>` : ""}</td>
+          <td>${sysQty} → <b>${phyQty}</b><br><small style="font-weight:700;color:${diffColor};">Diff: ${diff > 0 ? "+" : ""}${diff}</small></td>
+          <td>₹${curMrp.toFixed(2)} → <b style="${mrpChanged ? "color:#fde68a;" : ""}">₹${newMrp.toFixed(2)}</b></td>
+          <td style="font-size:0.78rem;">${esc((r.timestamp || "").slice(0, 19).replace("T", " "))}</td>
+          <td><span style="font-weight:800;font-size:0.74rem;color:${statusColor};text-transform:uppercase;">${esc(r.status || "pending")}</span>${auditNote}</td>
+          <td>${actionHtml}</td>
+        </tr>`;
+      }).join("");
+
+      host.innerHTML = `<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals &amp; History</h3>${filtersHtml}<div style="overflow-x:auto;"><table class="erp-table"><thead><tr><th>Item / Barcode</th><th>Counted By</th><th>System → Physical</th><th>MRP</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
+    } catch (e) {
+      host.innerHTML = `<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals &amp; History</h3><div style="color:#fca5a5;padding:12px;">Could not load submissions: ${esc(e.message || "Database access error")}</div>`;
+    }
+  }
+
+  function assertStockCheckAdmin() {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user || user.emailVerified !== true || typeof ShalomGoogleAuth === "undefined" ||
+        typeof ShalomGoogleAuth.isAdminEmail !== "function" || !ShalomGoogleAuth.isAdminEmail(user.email)) {
+      throw new Error("A verified administrator Google sign-in is required to review stock checks.");
+    }
+  }
+
+  async function syncStaffStockCheckApprovalLocally(record, movement, stockQty = Number(record.actualStock), mrpValue = Number(record.actualMrp) || null) {
+    let error = null;
+    try {
+      await ShalomERPCore.setLiveStock(record.productId, stockQty, { syncCloud: false });
+      if (mrpValue !== null && ShalomERPCore.setProductMrpOverride) {
+        await ShalomERPCore.setProductMrpOverride(record.productId, mrpValue, { syncCloud: false });
+      }
+      await ShalomERPCore.recordStockMovement(movement, { syncCloud: false });
+    } catch (e) {
+      error = e;
+      console.error("Stock Check committed but local cache refresh failed", e);
+    }
+    return error;
+  }
+
+  async function updateStaffStockCheckStatus(id, status) {
+    assertStockCheckAdmin();
+    if (status !== "approved" && status !== "rejected") throw new Error("Unsupported stock check decision.");
+    const user = firebase.auth().currentUser;
+    const db = firebase.database();
+    const recordKey = ShalomERPCore.sanitizeFirebaseKey(id);
+    if (!recordKey || recordKey !== id) throw new Error("Invalid stock check record ID.");
+    const recordRef = db.ref(`stock_check/${recordKey}`);
+    const snap = await recordRef.once("value");
+    const record = snap.val();
+    if (!record) throw new Error("This submission no longer exists.");
+
+    const movementId = `SC-${recordKey}`;
+    if (record.status === "approved" && record.stockMovementId === movementId) {
+      const productKey = ShalomERPCore.sanitizeFirebaseKey(record.productId);
+      const [movementSnap, stockSnap, costSnap] = await Promise.all([
+        db.ref(`stock_movements/${movementId}`).once("value"),
+        db.ref(`stock/${productKey}`).once("value"),
+        db.ref(`cost_overrides/${productKey}`).once("value")
+      ]);
+      if (!movementSnap.exists()) throw new Error("Approval status exists but its stock movement is missing; reconcile before retrying.");
+      const cloudStock = stockSnap.val();
+      if (cloudStock === null) throw new Error("Approval status exists but current cloud stock is missing; reconcile before retrying.");
+      const stockQty = Number(cloudStock && typeof cloudStock === "object" ? cloudStock.stock : cloudStock);
+      if (!Number.isFinite(stockQty) || stockQty < 0) throw new Error("Approval status exists but current cloud stock is invalid; reconcile before retrying.");
+      const costData = costSnap.val();
+      const mrpValue = costData && typeof costData.mrpRate === "number" && Number.isFinite(costData.mrpRate)
+        ? costData.mrpRate
+        : null;
+      const localCacheError = await syncStaffStockCheckApprovalLocally(record, movementSnap.val(), stockQty, mrpValue);
+      return { alreadyApproved: true, localCacheError };
+    }
+    if (record.status !== "pending") throw new Error("This submission is no longer pending.");
+
+    if (status === "rejected") {
+      const rejectedAt = new Date().toISOString();
+      try {
+        await recordRef.update({ status: "rejected", rejectedAt, rejectedBy: user.email });
+      } catch (writeError) {
+        let latest;
+        try {
+          latest = (await recordRef.once("value")).val();
+        } catch (readError) {
+          throw new Error(`Rejection outcome could not be verified. Refresh before retrying. ${readError.message || ""}`);
+        }
+        if (latest?.status !== "rejected" || latest.rejectedBy !== user.email || latest.rejectedAt !== rejectedAt) throw writeError;
+      }
+      await loadPendingStaffStockChecks();
+      return { rejected: true };
+    }
+
+    const product = getProducts().find(p => String(p.id) === String(record.productId));
+    if (!product) throw new Error(`Product not found: ${record.productId}`);
+    const productKey = ShalomERPCore.sanitizeFirebaseKey(record.productId);
+    if (!productKey) throw new Error("Invalid product ID.");
+    const newQty = Number(record.actualStock);
+    const newMrp = Number(record.actualMrp);
+    if (!Number.isFinite(newQty) || newQty < 0 || !Number.isFinite(newMrp) || newMrp < 0) {
+      throw new Error("The submission contains an invalid stock quantity or MRP.");
+    }
+
+    const stockRef = db.ref(`stock/${productKey}`);
+    const costRef = db.ref(`cost_overrides/${productKey}`);
+    const [stockSnap, costSnap] = await Promise.all([
+      stockRef.once("value"),
+      newMrp > 0 ? costRef.once("value") : Promise.resolve(null)
+    ]);
+    const cloudStock = stockSnap.val();
+    const oldQtyRaw = cloudStock && typeof cloudStock === "object" && cloudStock.stock !== undefined
+      ? cloudStock.stock
+      : cloudStock;
+    if (typeof record.currentStockUpdatedAt !== "string" || !Number.isFinite(Number(record.currentStock))) {
+      throw new Error("This submission lacks a verified stock snapshot. Ask staff to resubmit it.");
+    }
+    const oldQty = oldQtyRaw === null ? ShalomERPCore.getLiveStock(product) : Number(oldQtyRaw);
+    const cloudStockUpdatedAt = cloudStock && typeof cloudStock === "object" && typeof cloudStock.updatedAt === "string"
+      ? cloudStock.updatedAt
+      : "";
+    if (oldQty !== Number(record.currentStock) || cloudStockUpdatedAt !== record.currentStockUpdatedAt) {
+      throw new Error("Stock changed after this count was submitted. Ask staff to perform a new stock check.");
+    }
+    if (!Number.isFinite(oldQty) || oldQty < 0) throw new Error("Current cloud stock is invalid; approval was not applied.");
+
+    const approvedAt = new Date().toISOString();
+    const movement = {
+      id: movementId,
+      timestamp: approvedAt,
+      date: approvedAt.slice(0, 10),
+      type: "ADJUSTMENT",
+      productId: record.productId,
+      productCode: record.barcode || product.code || "",
+      productName: record.productName || product.name,
+      qtyDelta: newQty - oldQty,
+      prevStock: oldQty,
+      newStock: newQty,
+      refNo: `STOCK-CHECK-${recordKey}`,
+      reason: "Approved staff stock check",
+      staffId: record.submittedByUid || user.uid,
+      staffName: record.submittedBy || record.submittedByEmail || "Staff",
+      countedBy: record.submittedBy || record.submittedByEmail || "Staff",
+      countedByUid: record.submittedByUid || "",
+      countedAt: record.timestamp || "",
+      approvedBy: user.email,
+      approvedByUid: user.uid
+    };
+    const approvedRecord = {
+      ...record,
+      status: "approved",
+      approvedAt,
+      approvedBy: user.email,
+      stockMovementId: movementId
+    };
+    const stockRecord = { productId: record.productId, stock: newQty, updatedAt: approvedAt, stockCheckId: recordKey };
+    const updates = {
+      [`stock/${productKey}`]: stockRecord,
+      [`stock_movements/${movementId}`]: movement,
+      [`stock_check/${recordKey}`]: approvedRecord
+    };
+    if (newMrp > 0) {
+      const existingCost = costSnap.val() || {};
+      if (typeof existingCost !== "object" || Array.isArray(existingCost)) throw new Error("Current MRP data is invalid; approval was not applied.");
+      updates[`cost_overrides/${productKey}`] = {
+        ...existingCost,
+        productId: record.productId,
+        mrpRate: Math.round(newMrp * 100) / 100,
+        updatedAt: approvedAt
+      };
+    }
+
+    try {
+      await db.ref().update(updates);
+    } catch (writeError) {
+      let latest;
+      try {
+        latest = (await recordRef.once("value")).val();
+      } catch (readError) {
+        throw new Error(`Approval outcome could not be verified. Refresh before retrying. ${readError.message || ""}`);
+      }
+      if (latest?.status !== "approved" || latest.stockMovementId !== movementId) throw writeError;
+    }
+
+    const localCacheError = await syncStaffStockCheckApprovalLocally(record, movement, newQty, newMrp > 0 ? newMrp : null);
+    await loadPendingStaffStockChecks();
+    return { localCacheError };
+  }
+
+  async function approveStaffStockCheck(id) {
+    try {
+      const result = await updateStaffStockCheckStatus(id, "approved");
+      if (result.alreadyApproved) {
+        if (result.localCacheError) {
+          alert(`This stock check was already approved, but local cache recovery failed. Reload before continuing. ${result.localCacheError.message || ""}`);
+        } else {
+          alert("This stock check was already approved.");
+        }
+      } else if (result.localCacheError) {
+        alert(`Stock check was atomically approved in Firebase, but local cache refresh failed. Reload before continuing. ${result.localCacheError.message || ""}`);
+      } else {
+        alert("Stock check approved and inventory updated.");
+      }
+    } catch(e) {
+      alert(`Approval failed: ${e.message}`);
+    }
+  }
+  async function rejectStaffStockCheck(id) {
+    if (!confirm("Reject this staff stock check?")) return;
+    try { await updateStaffStockCheckStatus(id, "rejected"); }
+    catch(e) { alert(`Rejection failed: ${e.message}`); }
+  }
+  async function approveAllStaffStockChecks() {
+    try {
+      assertStockCheckAdmin();
+      if (!confirm("Approve all pending staff stock check submissions? This will update live inventory and MRP.")) return;
+      const snap = await firebase.database().ref("stock_check").once("value");
+      const data = snap.val() || {};
+      const ids = Object.entries(data).filter(([,r]) => r && r.status === "pending").map(([id]) => id);
+      let approved = 0;
+      let localCacheFailures = 0;
+      const failures = [];
+      for (const id of ids) {
+        try {
+          const result = await updateStaffStockCheckStatus(id, "approved");
+          approved++;
+          if (result.localCacheError) localCacheFailures++;
+        } catch (e) {
+          failures.push(`${id}: ${e.message || "Unknown error"}`);
+        }
+      }
+      await loadPendingStaffStockChecks();
+      if (failures.length) {
+        alert(`Partially completed: ${approved} of ${ids.length} submissions were approved; ${failures.length} remain unconfirmed. Refresh and retry only pending items.\n${failures.join("\n")}`);
+      } else if (localCacheFailures) {
+        alert(`All ${approved} submissions were atomically approved in Firebase, but ${localCacheFailures} local cache refresh(es) failed. Reload before continuing.`);
+      } else {
+        alert(`Approved ${approved} stock check item(s).`);
+      }
+    } catch (e) {
+      alert(`Bulk approval failed: ${e.message || "Database access error"}`);
+    }
+  }
+
   function renderStockCheckPanel(highlightId = "") {
     const box = document.getElementById("stockCheckContainer");
     if (!box) return;
@@ -1517,6 +1851,13 @@
           </table>
         </div>
       </div>`;
+    const approvalHost = document.createElement("div");
+    approvalHost.id = "staffStockApprovalHost";
+    approvalHost.className = "erp-card";
+    approvalHost.style.marginTop = "16px";
+    approvalHost.innerHTML = '<h3 class="erp-card-title">🛡️ Staff Stock Check Approvals</h3>';
+    box.appendChild(approvalHost);
+    loadPendingStaffStockChecks();
   }
 
   function renderValuationModule() {
@@ -2305,6 +2646,10 @@
     closeAdminBarcodeScanner,
     promptStockCostAdjust,
     scanStockCheckCode,
+    approveStaffStockCheck,
+    rejectStaffStockCheck,
+    approveAllStaffStockChecks,
+    setStaffCheckFilter,
     updateStockCheckQty,
     removeStockCheckRow,
     saveStockCheckDraft,

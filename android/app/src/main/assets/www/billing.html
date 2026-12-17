@@ -1605,6 +1605,9 @@
         <span id="currentStaffNameDisplay">John Joy (Owner)</span>
         <span style="font-size: 0.7rem; opacity: 0.8;">▼</span>
       </button>
+      <button type="button" class="nav-link-btn" id="billingSignOutBtn" onclick="signOutBillingGoogle()" title="Sign out of Billing Counter" style="padding:6px 10px;font-size:0.78rem;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.4);color:#fecaca;">
+        <span>🔒 Sign Out</span>
+      </button>
     </div>
   </header>
 
@@ -1628,6 +1631,10 @@
 
             <button class="btn-action btn-gold" onclick="openCameraScannerModal()">
               📷 Scan Barcode
+            </button>
+
+            <button class="btn-action btn-outline" onclick="openStaffStockCheck()" style="border-color:#34d399;color:#6ee7b7;">
+              📋 Stock Check
             </button>
 
             <button class="btn-action btn-emerald" onclick="openCustomItemModal()">
@@ -1738,6 +1745,17 @@
               </div>
               <div>
                 Change Due: <strong id="cashChangeDisplay" style="color: #34d399;">₹0.00</strong>
+              </div>
+            </div>
+
+            <!-- Bulk Order Lead-Time Alert -->
+            <div style="margin: 8px 0 10px; padding: 8px 10px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);">
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: #fde68a; cursor: pointer;">
+                <input type="checkbox" id="posBulkOrderCheck" onchange="document.getElementById('posBulkOrderAlert').style.display = this.checked ? 'block' : 'none';">
+                <span>📦 Bulk Order (7-Day Advance Notice)</span>
+              </label>
+              <div id="posBulkOrderAlert" style="display: none; margin-top: 6px; font-size: 0.76rem; color: #fbbf24; font-weight: 700;">
+                ⚠️ 7-Day Advance Notice Reminder: Flagged for bulk preparation &amp; fresh stock allocation.
               </div>
             </div>
 
@@ -2161,8 +2179,20 @@
         <button class="modal-close-btn" onclick="closeStaffModal()">×</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: 0.85rem; color: var(--text-muted); text-align: center;">
-          Select your staff profile and enter your PIN / Password to access the billing counter. All bills and expenses you create will mention your name in the database.
+        <!-- Tier 2: Billing Staff Google Sign-In -->
+        <div style="background:rgba(16,185,129,0.1);border:1.5px solid rgba(52,211,153,0.4);border-radius:12px;padding:12px;margin-bottom:12px;text-align:center;">
+          <div style="font-size:0.78rem;color:#a7f3d0;font-weight:700;margin-bottom:8px;">
+            🔐 Approved Billing Staff &amp; Admin Sign-In
+          </div>
+          <button type="button" id="billingGoogleSignInBtn" class="btn-action" style="width:100%;justify-content:center;padding:11px 14px;background:#ffffff;color:#1f2937;border:1px solid #d1d5db;font-weight:800;border-radius:10px;gap:8px;" onclick="handleBillingGoogleSignIn()">
+            <span>G</span>
+            <span>Continue with Google</span>
+          </button>
+          <div id="billingGoogleAuthError" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#fca5a5;font-size:0.78rem;font-weight:700;"></div>
+        </div>
+
+        <p style="font-size: 0.82rem; color: var(--text-muted); text-align: center;">
+          Or select your local counter profile &amp; PIN:
         </p>
 
         <!-- Staff Profiles Grid -->
@@ -2268,6 +2298,39 @@
     </div>
   </div>
 
+  <!-- STAFF STOCK CHECK: submissions are staged for admin approval -->
+  <div class="modal-overlay" id="staffStockCheckModal" style="z-index:1200;">
+    <div class="modal-card" style="max-width:660px;width:96%;max-height:92vh;overflow:auto;">
+      <div class="modal-header">
+        <h2>📋 Staff Stock Check</h2>
+        <button class="modal-close-btn" onclick="closeStaffStockCheck()">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="staffStockDraftBanner" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:10px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.4);font-size:.82rem;color:#bae6fd;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <input id="staffStockSearch" class="form-ctrl" style="flex:1;min-width:190px;" placeholder="Scan barcode or search item name / code..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();staffStockFind(this.value);}">
+          <button class="btn-action btn-gold" onclick="staffStockFind(document.getElementById('staffStockSearch').value)">Search</button>
+          <button class="btn-action btn-outline" onclick="openStaffStockScanner()">📷 Scan</button>
+        </div>
+        <div id="staffStockSearchResults" style="display:none;margin-bottom:10px;max-height:190px;overflow-y:auto;border:1px solid var(--gold-border);border-radius:10px;padding:6px;background:rgba(15,23,42,0.85);"></div>
+        <div id="staffStockCurrentItem" style="color:#94a3b8;font-size:.9rem;">Scan or search an item to begin.</div>
+        <div id="staffStockRows" style="margin-top:12px;"></div>
+        <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:14px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-action btn-outline" onclick="saveStaffStockDraft(true)">💾 Save Draft</button>
+            <button class="btn-action btn-outline" onclick="resumeStaffStockDraft()" id="staffStockResumeBtn" style="display:none;">📂 Resume Draft</button>
+            <button class="btn-action btn-outline" onclick="discardStaffStockDraft()" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">🗑️ Discard</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-action btn-outline" onclick="closeStaffStockCheck()">Close (Keep Draft)</button>
+            <button class="btn-action btn-emerald" onclick="submitStaffStockCheck()">Submit for Admin Approval</button>
+          </div>
+        </div>
+        <div id="staffStockMessage" role="status" style="margin-top:10px;font-size:.85rem;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ====================================================================
        MODAL 4: CUSTOM UNCATALOGUED ITEM ENTRY
        ==================================================================== -->
@@ -2354,8 +2417,10 @@
 
   <!-- Google Cloud Real-time Database Sync Handler -->
   <script src="js/cloud-sync.js"></script>
+  <script src="js/firebase-google-auth.js?v=20261217"></script>
   <script src="js/orders.js"></script>
   <script src="js/erp-core.js?v=20261208"></script>
+  <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202v2"></script>
   <script>
     if (typeof ShalomOps !== "undefined") {
@@ -2410,6 +2475,9 @@
     let isScanCooldown = false;
     let audioCtx = null;
     let lastGeneratedBillForPreview = null;
+    let staffStockScannerMode = false;
+    let staffStockRows = [];
+    let staffStockCamera = null;
 
     // Master Product Catalog Array (from products.js, fallback if needed)
     let masterCatalog = [];
@@ -2499,7 +2567,9 @@
 
     // Initialize Products Catalog with stock overrides
     function initMasterCatalog() {
-      if (typeof SHALOM_PRODUCTS !== 'undefined' && Array.isArray(SHALOM_PRODUCTS)) {
+      if (typeof ShalomERPCore !== 'undefined' && typeof ShalomERPCore.getActiveCatalog === 'function') {
+        masterCatalog = ShalomERPCore.getActiveCatalog();
+      } else if (typeof SHALOM_PRODUCTS !== 'undefined' && Array.isArray(SHALOM_PRODUCTS)) {
         masterCatalog = [...SHALOM_PRODUCTS];
       } else {
         // High quality fallback items
@@ -2723,7 +2793,105 @@
       updateStaffFilterDropdown();
     }
 
+    let billingAccessUnsubscribe = null;
+
+    async function handleBillingGoogleSignIn() {
+      const errBox = document.getElementById('billingGoogleAuthError');
+      if (errBox) errBox.style.display = 'none';
+      if (typeof ShalomGoogleAuth === 'undefined') return;
+      try {
+        await ShalomGoogleAuth.signInWithGoogle();
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message || 'Google Sign-In failed.';
+          errBox.style.display = 'block';
+        }
+      }
+    }
+
+    async function signOutBillingGoogle() {
+      if (billingAccessUnsubscribe) {
+        billingAccessUnsubscribe();
+        billingAccessUnsubscribe = null;
+      }
+      activeStaff = null;
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      try {
+        if (typeof firebase !== 'undefined' && firebase.auth) {
+          await firebase.auth().signOut();
+        }
+      } catch (e) {}
+      openStaffModal();
+    }
+
+    function denyAndRedirectUnapproved(message) {
+      if (billingAccessUnsubscribe) {
+        billingAccessUnsubscribe();
+        billingAccessUnsubscribe = null;
+      }
+      activeStaff = null;
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      sessionStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF);
+      const errBox = document.getElementById('billingGoogleAuthError');
+      if (errBox) {
+        errBox.textContent = message;
+        errBox.style.display = 'block';
+      }
+      alert(message);
+      try {
+        if (typeof firebase !== 'undefined' && firebase.auth) {
+          firebase.auth().signOut().catch(() => {});
+        }
+      } catch (e) {}
+      window.location.replace('index.html');
+    }
+
+    function initBillingGoogleAuth() {
+      if (typeof firebase === 'undefined' || !firebase.auth || typeof ShalomGoogleAuth === 'undefined') return;
+      ShalomGoogleAuth.consumeRedirectResult().catch(() => {});
+      firebase.auth().onAuthStateChanged(async (user) => {
+        if (!user || !user.email) return;
+        const access = await ShalomGoogleAuth.checkBillingAccess(user.email);
+        if (!access.allowed) {
+          denyAndRedirectUnapproved('Access denied: Your email is not approved for billing');
+          return;
+        }
+        activeStaff = {
+          id: 'gstaff-' + user.uid,
+          uid: user.uid,
+          name: access.name || user.displayName || user.email,
+          email: access.email,
+          role: access.role,
+          canEditMrp: Boolean(access.canEditMrp),
+          avatar: access.role === 'Admin' ? '👑' : '👤'
+        };
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
+        sessionStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
+        applyActiveStaffUI();
+        closeStaffModal();
+
+        if (billingAccessUnsubscribe) billingAccessUnsubscribe();
+        billingAccessUnsubscribe = ShalomGoogleAuth.watchBillingAccess(user.email, (stillAllowed, staffData) => {
+          if (!stillAllowed) {
+            denyAndRedirectUnapproved('Access denied: Your email is not approved for billing');
+            return;
+          }
+          if (activeStaff && staffData) {
+            activeStaff.canEditMrp = activeStaff.role === 'Admin' || staffData.canEditMrp === true;
+            if (document.getElementById('staffStockCheckModal')?.classList.contains('open')) {
+              renderStaffStockRows();
+            }
+          }
+        });
+      });
+    }
+
     async function checkStaffSession() {
+      initBillingGoogleAuth();
+      if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        return; // onAuthStateChanged handles Firebase Google user
+      }
       if (typeof ShalomERPCore !== 'undefined') {
         const res = await ShalomERPCore.verifyActiveStaffSession();
         if (res.valid) {
@@ -3403,7 +3571,308 @@
       await startCameraScanning();
     }
 
-    function onBarcodeDecoded(decodedText) {
+    // STAFF STOCK CHECK — records are submitted to /stock_check only; live stock is untouched.
+    const STAFF_STOCK_DRAFT_PREFIX = 'shalom_staff_stock_draft_v1_';
+    let staffStockDraftSyncTimer = null;
+
+    function getStaffStockIdentity() {
+      const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      const uid = user?.uid || activeStaff?.uid || activeStaff?.id || 'guest';
+      const name = user?.displayName || activeStaff?.name || user?.email || 'Staff';
+      return { user, uid, name };
+    }
+
+    function getStaffStockDraftKey() {
+      return STAFF_STOCK_DRAFT_PREFIX + getStaffStockIdentity().uid;
+    }
+
+    function canStaffEditMrp() {
+      return Boolean(activeStaff && (activeStaff.role === 'Admin' || activeStaff.canEditMrp === true));
+    }
+
+    function getStockCheckCatalog() {
+      if (typeof ShalomERPCore !== 'undefined' && typeof ShalomERPCore.getActiveCatalog === 'function') {
+        const active = ShalomERPCore.getActiveCatalog();
+        if (Array.isArray(active) && active.length) return active;
+      }
+      return Array.isArray(masterCatalog) ? masterCatalog : [];
+    }
+
+    function readLocalStaffStockDraft() {
+      try {
+        const raw = localStorage.getItem(getStaffStockDraftKey());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.rows)) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
+    async function readCloudStaffStockDraft() {
+      const { user } = getStaffStockIdentity();
+      if (!user || typeof firebase === 'undefined' || !firebase.database) return null;
+      try {
+        const snap = await firebase.database().ref(`stock_check_drafts/${user.uid}`).once('value');
+        const val = snap.val();
+        if (val && Array.isArray(val.rows)) return val;
+      } catch (e) {
+        console.warn('Could not read cloud stock draft', e);
+      }
+      return null;
+    }
+
+    async function saveStaffStockDraft(explicitFeedback = false) {
+      const { user, uid, name } = getStaffStockIdentity();
+      const payload = {
+        staffUid: uid,
+        staffName: name,
+        updatedAt: new Date().toISOString(),
+        rows: staffStockRows
+      };
+      try {
+        if (staffStockRows.length) {
+          localStorage.setItem(getStaffStockDraftKey(), JSON.stringify(payload));
+        } else {
+          localStorage.removeItem(getStaffStockDraftKey());
+        }
+      } catch (e) {
+        console.warn('Local draft save failed', e);
+      }
+
+      const syncCloud = async () => {
+        if (!user || typeof firebase === 'undefined' || !firebase.database) return;
+        const ref = firebase.database().ref(`stock_check_drafts/${user.uid}`);
+        if (staffStockRows.length) await ref.set(payload);
+        else await ref.remove();
+      };
+
+      if (explicitFeedback) {
+        const msg = document.getElementById('staffStockMessage');
+        try {
+          await syncCloud();
+          if (msg) msg.innerHTML = `<span style="color:#6ee7b7">💾 Draft saved (${staffStockRows.length} item${staffStockRows.length === 1 ? '' : 's'}). Safe to refresh or close.</span>`;
+        } catch (err) {
+          if (msg) msg.innerHTML = `<span style="color:#fde68a">💾 Saved locally; cloud draft sync failed: ${escapeStockHtml(err.message || '')}</span>`;
+        }
+      } else {
+        clearTimeout(staffStockDraftSyncTimer);
+        staffStockDraftSyncTimer = setTimeout(() => { syncCloud().catch(() => {}); }, 500);
+      }
+      updateStaffStockDraftBanner();
+    }
+
+    function updateStaffStockDraftBanner() {
+      const banner = document.getElementById('staffStockDraftBanner');
+      const resumeBtn = document.getElementById('staffStockResumeBtn');
+      const localDraft = readLocalStaffStockDraft();
+      const hasDraft = Boolean(localDraft && Array.isArray(localDraft.rows) && localDraft.rows.length);
+      if (resumeBtn) resumeBtn.style.display = hasDraft && !staffStockRows.length ? 'inline-flex' : 'none';
+      if (!banner) return;
+      if (staffStockRows.length) {
+        banner.style.display = 'flex';
+        banner.innerHTML = `<span>📝 Auto-saving draft for <strong>${escapeStockHtml(getStaffStockIdentity().name)}</strong> (${staffStockRows.length} item${staffStockRows.length === 1 ? '' : 's'})</span>`;
+      } else if (hasDraft) {
+        banner.style.display = 'flex';
+        banner.innerHTML = `<span>📂 Saved draft found (${localDraft.rows.length} items, ${escapeStockHtml(new Date(localDraft.updatedAt || Date.now()).toLocaleString('en-IN'))})</span><button class="btn-action btn-gold" style="padding:4px 10px;font-size:.76rem;" onclick="resumeStaffStockDraft()">Resume Draft</button>`;
+      } else {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+      }
+    }
+
+    async function resumeStaffStockDraft() {
+      const localDraft = readLocalStaffStockDraft();
+      const cloudDraft = await readCloudStaffStockDraft();
+      const pick = (!localDraft || (cloudDraft && String(cloudDraft.updatedAt || '') > String(localDraft.updatedAt || '')))
+        ? cloudDraft
+        : localDraft;
+      if (!pick || !Array.isArray(pick.rows) || !pick.rows.length) {
+        document.getElementById('staffStockMessage').innerHTML = '<span style="color:#94a3b8">No saved draft found for your account.</span>';
+        return;
+      }
+      staffStockRows = pick.rows.map(r => ({ ...r }));
+      renderStaffStockRows();
+      updateStaffStockDraftBanner();
+      document.getElementById('staffStockMessage').innerHTML = `<span style="color:#6ee7b7">📂 Resumed draft with ${staffStockRows.length} item(s).</span>`;
+    }
+
+    async function discardStaffStockDraft(skipConfirm = false) {
+      if (!skipConfirm && staffStockRows.length && !confirm('Discard your unfinished stock check draft?')) return;
+      staffStockRows = [];
+      try { localStorage.removeItem(getStaffStockDraftKey()); } catch (e) {}
+      const { user } = getStaffStockIdentity();
+      if (user && typeof firebase !== 'undefined' && firebase.database) {
+        firebase.database().ref(`stock_check_drafts/${user.uid}`).remove().catch(() => {});
+      }
+      renderStaffStockRows();
+      updateStaffStockDraftBanner();
+      const msg = document.getElementById('staffStockMessage');
+      if (msg && !skipConfirm) msg.innerHTML = '<span style="color:#94a3b8">Draft discarded.</span>';
+    }
+
+    async function openStaffStockCheck() {
+      if (!activeStaff) { alert('Please sign in as staff before starting a stock check.'); return; }
+      const resultsEl = document.getElementById('staffStockSearchResults');
+      if (resultsEl) { resultsEl.style.display = 'none'; resultsEl.innerHTML = ''; }
+      document.getElementById('staffStockCurrentItem').textContent = 'Scan or search an item to begin.';
+      document.getElementById('staffStockMessage').textContent = '';
+      document.getElementById('staffStockCheckModal').classList.add('open');
+
+      const localDraft = readLocalStaffStockDraft();
+      const cloudDraft = await readCloudStaffStockDraft();
+      const bestDraft = (!localDraft || (cloudDraft && String(cloudDraft.updatedAt || '') > String(localDraft.updatedAt || '')))
+        ? cloudDraft
+        : localDraft;
+      if (bestDraft && Array.isArray(bestDraft.rows) && bestDraft.rows.length) {
+        staffStockRows = bestDraft.rows.map(r => ({ ...r }));
+        try { localStorage.setItem(getStaffStockDraftKey(), JSON.stringify(bestDraft)); } catch (e) {}
+        document.getElementById('staffStockMessage').innerHTML = `<span style="color:#bae6fd">📂 Recovered your saved draft (${staffStockRows.length} item${staffStockRows.length === 1 ? '' : 's'}).</span>`;
+      } else {
+        staffStockRows = [];
+      }
+      renderStaffStockRows();
+      updateStaffStockDraftBanner();
+      setTimeout(() => document.getElementById('staffStockSearch')?.focus(), 80);
+    }
+
+    async function closeStaffStockCheck() {
+      staffStockScannerMode = false;
+      if (html5QrScannerInstance) await stopCameraScanning();
+      document.getElementById('cameraScannerModal')?.classList.remove('open');
+      document.getElementById('staffStockCheckModal')?.classList.remove('open');
+    }
+
+    async function openStaffStockScanner() {
+      staffStockScannerMode = true;
+      document.getElementById('staffStockCheckModal').classList.remove('open');
+      openCameraScannerModal();
+    }
+
+    async function selectStaffStockProduct(found) {
+      const resultsEl = document.getElementById('staffStockSearchResults');
+      if (resultsEl) { resultsEl.style.display = 'none'; resultsEl.innerHTML = ''; }
+      let liveQty = Number(found.stock) || 0;
+      let liveStockUpdatedAt = '';
+      try {
+        const productKey = ShalomERPCore.sanitizeFirebaseKey(found.id);
+        if (!productKey) throw new Error('Invalid product ID.');
+        const snapshot = await firebase.database().ref(`stock/${productKey}`).once('value');
+        const cloud = snapshot.val();
+        if (cloud !== null) {
+          const cloudQty = cloud && typeof cloud === 'object' && cloud.stock !== undefined ? cloud.stock : cloud;
+          liveQty = Number(cloudQty);
+          if (!Number.isFinite(liveQty) || liveQty < 0) throw new Error('Cloud stock is invalid.');
+          liveStockUpdatedAt = cloud && typeof cloud === 'object' && typeof cloud.updatedAt === 'string' ? cloud.updatedAt : '';
+        }
+      } catch (e) {
+        console.warn('Could not verify cloud stock for stock check', e);
+        alert('Could not verify current cloud stock. Check the connection and try again.');
+        return;
+      }
+      const mrp = Number(found.mrp || found.price || 0);
+      const existing = staffStockRows.find(r => r.productId === found.id);
+      if (existing) {
+        existing.actualStock = Number(existing.actualStock) + 1;
+        existing.currentStock = liveQty;
+        existing.currentStockUpdatedAt = liveStockUpdatedAt;
+      } else {
+        staffStockRows.push({
+          productId: found.id,
+          productName: found.name,
+          barcode: found.code || found.id,
+          currentStock: liveQty,
+          currentStockUpdatedAt: liveStockUpdatedAt,
+          actualStock: 1,
+          currentMrp: mrp,
+          actualMrp: mrp
+        });
+      }
+      document.getElementById('staffStockCurrentItem').innerHTML = `<strong>${escapeStockHtml(found.name)}</strong><br>Barcode: ${escapeStockHtml(found.code || found.id)} · Current stock: ${liveQty} · MRP: ₹${mrp.toFixed(2)}`;
+      document.getElementById('staffStockSearch').value = '';
+      renderStaffStockRows();
+      saveStaffStockDraft(false);
+    }
+
+    async function staffStockFind(raw) {
+      const q = String(raw || '').trim().toLowerCase();
+      if (!q) return;
+      const catalog = getStockCheckCatalog();
+      const resultsEl = document.getElementById('staffStockSearchResults');
+      const exact = catalog.find(p => String(p.code || '').trim().toLowerCase() === q || String(p.id || '').toLowerCase() === q);
+      if (exact) {
+        await selectStaffStockProduct(exact);
+        return;
+      }
+      const matches = catalog.filter(p =>
+        String(p.name || '').toLowerCase().includes(q) ||
+        String(p.code || '').toLowerCase().includes(q) ||
+        String(p.id || '').toLowerCase().includes(q)
+      );
+      if (!matches.length) {
+        if (resultsEl) { resultsEl.style.display = 'none'; resultsEl.innerHTML = ''; }
+        document.getElementById('staffStockCurrentItem').innerHTML = '<span style="color:#fca5a5">Item not found in the loaded product catalogue.</span>';
+        return;
+      }
+      if (matches.length === 1) {
+        await selectStaffStockProduct(matches[0]);
+        return;
+      }
+      window._staffStockMatchedProducts = matches.slice(0, 25);
+      if (resultsEl) {
+        resultsEl.style.display = 'block';
+        resultsEl.innerHTML = `<div style="font-size:.76rem;color:#94a3b8;padding:4px 6px;">${matches.length} matching item(s) — select one:</div>` +
+          window._staffStockMatchedProducts.map((p, idx) => `
+            <button type="button" onclick="selectStaffStockProduct(window._staffStockMatchedProducts[${idx}])" style="width:100%;text-align:left;padding:7px 10px;margin-top:4px;border-radius:8px;border:1px solid rgba(212,175,55,0.25);background:rgba(30,41,59,0.75);color:#f8fafc;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span><strong>${escapeStockHtml(p.name)}</strong> <small style="color:#94a3b8;">(${escapeStockHtml(p.code || p.id)})</small></span>
+              <span style="font-size:.78rem;color:#6ee7b7;white-space:nowrap;">Stock: ${Number(p.stock)||0} · ₹${Number(p.mrp || p.price || 0).toFixed(2)}</span>
+            </button>
+          `).join('');
+      }
+    }
+
+    function escapeStockHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function renderStaffStockRows() {
+      const host = document.getElementById('staffStockRows');
+      const allowMrp = canStaffEditMrp();
+      host.innerHTML = staffStockRows.map((r,i) => `<div style="border:1px solid var(--gold-border);border-radius:10px;padding:10px;margin-bottom:8px;">
+        <div style="font-weight:700;margin-bottom:6px;">${escapeStockHtml(r.productName)} <small style="color:#94a3b8;">(${escapeStockHtml(r.barcode)})</small></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:.8rem;color:#cbd5e1;margin-bottom:7px;">
+          <span>Current stock: <b>${r.currentStock}</b></span><span>Current MRP: <b>₹${Number(r.currentMrp).toFixed(2)}</b></span>
+          <label>Actual stock<input class="form-ctrl" type="number" min="0" step="1" value="${r.actualStock}" onchange="staffStockRows[${i}].actualStock=Math.max(0,Number(this.value)||0);saveStaffStockDraft(false)"></label>
+          <label>Actual MRP ${allowMrp ? '' : '<small style="color:#94a3b8;">(Locked)</small>'}<input class="form-ctrl" type="number" min="0" step="0.01" value="${allowMrp ? r.actualMrp : r.currentMrp}" ${allowMrp ? '' : 'readonly disabled title="MRP edit permission required"'} onchange="if(canStaffEditMrp()){staffStockRows[${i}].actualMrp=Math.max(0,Number(this.value)||0);saveStaffStockDraft(false);}"></label>
+        </div><button class="btn-action btn-outline" style="padding:4px 8px;font-size:.75rem;" onclick="staffStockRows.splice(${i},1);renderStaffStockRows();saveStaffStockDraft(false)">Remove</button>
+      </div>`).join('') || '<div style="color:#94a3b8;text-align:center;padding:12px;">No items added yet.</div>';
+    }
+
+    async function submitStaffStockCheck() {
+      if (!staffStockRows.length) { alert('Scan or search at least one item.'); return; }
+      const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      if (!user) { alert('Please sign in with your approved Google staff account. PIN-only sessions cannot submit cloud stock checks.'); return; }
+      const message = document.getElementById('staffStockMessage');
+      message.textContent = 'Submitting...';
+      const allowMrp = canStaffEditMrp();
+      const records = staffStockRows.map(r => ({
+        ...r,
+        actualMrp: allowMrp ? Number(r.actualMrp) : Number(r.currentMrp),
+        status:'pending',
+        submittedBy: activeStaff?.name || user.displayName || user.email,
+        submittedByUid:user.uid,
+        submittedByEmail:user.email || '',
+        timestamp:new Date().toISOString()
+      }));
+      try {
+        const ref = firebase.database().ref('stock_check');
+        for (const record of records) await ref.push(record);
+        await discardStaffStockDraft(true);
+        message.innerHTML = '<span style="color:#6ee7b7">Submitted successfully. Admin approval is pending. Live stock has not been changed.</span>';
+      } catch (err) {
+        console.error('Stock check submit failed', err);
+        message.innerHTML = `<span style="color:#fca5a5">Submission failed: ${escapeStockHtml(err.message || 'Database permission denied')}. Your draft is preserved.</span>`;
+      }
+    }
+
+    async function onBarcodeDecoded(decodedText) {
       const now = Date.now();
 
       // Enforce 4-second break between barcode scans
@@ -3413,6 +3882,15 @@
 
       const code = decodedText.trim();
       if (!code) return;
+      if (staffStockScannerMode) {
+        lastScanTimestamp = now;
+        await stopCameraScanning();
+        document.getElementById('cameraScannerModal').classList.remove('open');
+        staffStockScannerMode = false;
+        document.getElementById('staffStockCheckModal').classList.add('open');
+        staffStockFind(code);
+        return;
+      }
 
       const found = masterCatalog.find(p => 
         (p.code && p.code.toLowerCase() === code.toLowerCase()) ||
@@ -3528,6 +4006,7 @@
         // Stamping active staff attribution on database records
         staffName: activeStaff.name,
         staffId: activeStaff.id,
+        staffEmail: activeStaff.email || '',
         staffRole: activeStaff.role,
         createdByStaff: activeStaff.name,
         customerName: customerName,
@@ -3539,6 +4018,7 @@
         discount: discount,
         grandTotal: grandTotal,
         paymentMode: currentPaymentMode,
+        isBulkOrder: Boolean(document.getElementById('posBulkOrderCheck')?.checked),
         cashReceived: tendered,
         changeDue: Math.max(0, tendered - grandTotal),
         status: "Paid"
@@ -3689,8 +4169,8 @@
       return `
         <div class="th-center th-bold" style="font-size: 13px;">SHALOM KERALA STORES</div>
         <div class="th-center" style="font-size: 10px;">
-          Chargawan, Medical College Road<br>
-          Gorakhpur, UP - 273013<br>
+          Opp. Chaturvedi Cancer Hospital, Medical College Rd<br>
+          Basharatpur, Gorakhpur, UP - 273004<br>
           Ph: 7379325499 | UPI: 7379325499@ybl<br>
           GSTIN: 09AABCS7379R1ZM
         </div>
@@ -3776,8 +4256,8 @@
       let lines = [];
       lines.push(dblLine);
       lines.push(padCenter("SHALOM KERALA STORES"));
-      lines.push(padCenter("Chargawan, Medical College Rd"));
-      lines.push(padCenter("Gorakhpur, UP - 273013"));
+      lines.push(padCenter("Opp. Chaturvedi Cancer Hosp, Basharatpur"));
+      lines.push(padCenter("Gorakhpur, UP - 273004"));
       lines.push(padCenter("Ph: 7379325499 | UPI-YBL"));
       lines.push(padCenter("GSTIN: 09AABCS7379R1ZM"));
       lines.push(divLine);
@@ -3956,10 +4436,17 @@
         ? `*Delivery Location:* ${geo.mapsUrl || `https://maps.google.com/?q=${geo.lat},${geo.lng}`}\n`
         : '';
 
+      const bulkNotice = bill.isBulkOrder
+        ? `\n⚠️ *BULK ORDER:* 7-Day Advance Notice required for bulk preparation.`
+        : '';
+      const autoFooter = (typeof ShalomAutomations !== 'undefined')
+        ? `\n${ShalomAutomations.buildWhatsAppBillFooter()}`
+        : `\n🕒 *Store Hours:* Mon–Sat 10:00 AM – 8:30 PM | Sun Closed – Urgent Call: 073793 25499\n🌐 *Order Online:* https://store.shalomconnect.in`;
+
       const message = 
 `🧾 *SHALOM KERALA STORES*
 🌴 _Authentic Kerala Groceries, Church Articles & Stationery_
-📍 Chargawan, Medical College Road, Gorakhpur (UP)
+📍 Opp. Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur (UP) - 273004
 📞 +91 73793 25499 | UPI: 7379325499@ybl
 ━━━━━━━━━━━━━━━━━━━━
 *TAX INVOICE / ബിൽ*
@@ -3973,10 +4460,10 @@ ${itemsText}━━━━━━━━━━━━━━━━━━━━
 *Items Count:* ${bill.totalItemsCount || bill.items.length}
 *Subtotal:* ₹${(bill.subtotal || bill.grandTotal).toFixed(2)}
 ${bill.discount > 0 ? `*Discount:* - ₹${bill.discount.toFixed(2)}\n` : ''}*GRAND TOTAL:* ₹${bill.grandTotal.toFixed(2)}
-*Payment Mode:* ${String(bill.paymentMode || 'Cash').toUpperCase()} (PAID ✓)
+*Payment Mode:* ${String(bill.paymentMode || 'Cash').toUpperCase()} (PAID ✓)${bulkNotice}
 ━━━━━━━━━━━━━━━━━━━━
 🌿 _ദൈവത്തിന്റെ സ്വന്തം നാട്ടിലെ വിഭവങ്ങൾ ഇനി ഗോരഖ്പൂരിലും!_
-Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
+Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
 
       return encodeURIComponent(message);
     }
@@ -4217,6 +4704,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
         // Staff attribution stamped on every expense
         staffName: activeStaff.name,
         staffId: activeStaff.id,
+        staffEmail: activeStaff.email || '',
         staffRole: activeStaff.role,
         createdByStaff: activeStaff.name
       };
@@ -4654,6 +5142,7 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏`;
         time: now.toLocaleTimeString('en-IN'),
         staffName: activeStaff.name,
         staffId: activeStaff.id,
+        staffEmail: activeStaff.email || '',
         staffRole: activeStaff.role,
         createdByStaff: activeStaff.name,
         customerName: cust.name || 'Online Customer',

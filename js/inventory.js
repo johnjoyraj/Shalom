@@ -211,7 +211,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function saveStockOverrides(showToastMsg = false, changedProductIds = null) {
+  function getAuthenticatedInventoryDatabase() {
+    const auth = typeof firebase !== 'undefined' && firebase.auth ? firebase.auth() : null;
+    const user = auth && auth.currentUser;
+    if (!user || typeof user.email !== 'string' || user.emailVerified !== true ||
+        user.email.toLowerCase() !== SHALOM_AUTH.AUTHORIZED_EMAIL.toLowerCase()) {
+      throw new Error('A verified administrator Firebase sign-in is required to save live stock.');
+    }
+    if (typeof ShalomCloudSync !== 'undefined' && ShalomCloudSync.isReady && ShalomCloudSync.isReady()) {
+      return ShalomCloudSync.db;
+    }
+    if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) return firebase.database();
+    throw new Error('Firebase Database is not initialized.');
+  }
+
+  async function saveStockOverrides(showToastMsg = false, changedProductIds = null) {
     try {
       const overrides = {};
       SHALOM_PRODUCTS.forEach(p => {
@@ -219,32 +233,56 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       localStorage.setItem(STOCK_STORAGE_KEY, JSON.stringify(overrides));
 
-      // Sync changed items (or all overrides) to Firebase /stock
       const idsToSync = Array.isArray(changedProductIds) ? changedProductIds : null;
       if (idsToSync && idsToSync.length > 0) {
+        const db = getAuthenticatedInventoryDatabase();
+        const updates = {};
         idsToSync.forEach(pid => {
           const prod = SHALOM_PRODUCTS.find(p => p.id === pid);
           if (prod) {
-            fetch(`https://adonaibroadcast-11095.firebaseio.com/stock/${encodeURIComponent(pid)}.json`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ productId: pid, stock: Number(prod.stock) || 0, updatedAt: new Date().toISOString() })
-            }).catch(() => {});
+            const productKey = ShalomERPCore.sanitizeFirebaseKey(pid);
+            if (!productKey) throw new Error('Invalid product ID.');
+            updates[productKey] = {
+              productId: pid,
+              stock: Number(prod.stock) || 0,
+              updatedAt: new Date().toISOString()
+            };
           }
         });
+        if (Object.keys(updates).length) await db.ref('stock').update(updates);
       } else if (showToastMsg) {
-        // Bulk sync compact map if user explicitly clicked Save Live Stock
-        fetch('https://adonaibroadcast-11095.firebaseio.com/stock.json', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(overrides)
-        }).catch(() => {});
+        const db = getAuthenticatedInventoryDatabase();
+        const updates = {};
+        Object.keys(overrides).forEach(pid => {
+          const productKey = ShalomERPCore.sanitizeFirebaseKey(pid);
+          if (!productKey) throw new Error('Invalid product ID.');
+          updates[productKey] = overrides[pid];
+        });
+        await db.ref('stock').update(updates);
       }
 
       if (showToastMsg) showToast('Live stock saved & synced to Cloud!', 'success');
+      return true;
     } catch (e) {
       console.warn('Failed to save stock overrides', e);
+      if (showToastMsg) showToast(`Live stock cloud save failed: ${e.message || 'Check the connection and sign-in.'}`, 'error');
+      return false;
     }
+  }
+
+  async function saveInventoryStockAndMovement(product, movement) {
+    const db = getAuthenticatedInventoryDatabase();
+    const productKey = ShalomERPCore.sanitizeFirebaseKey(product.id);
+    const movementKey = ShalomERPCore.sanitizeFirebaseKey(movement.id);
+    if (!productKey || !movementKey) throw new Error('Invalid stock or movement ID.');
+    await db.ref().update({
+      [`stock/${productKey}`]: {
+        productId: product.id,
+        stock: Number(product.stock) || 0,
+        updatedAt: movement.timestamp
+      },
+      [`stock_movements/${movementKey}`]: movement
+    });
   }
 
   function loadSavedBills() {
@@ -2994,7 +3032,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (applyBtn) applyBtn.disabled = false;
   }
 
-  function applyStockCheckQuantity() {
+  async function applyStockCheckQuantity() {
     if (!activeStockCheckProduct) return;
     const qtyInput = document.getElementById('stockCheckQtyInput');
     const barcodeInput = document.getElementById('stockCheckBarcodeInput');
@@ -3005,33 +3043,46 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const prevQty = Number(activeStockCheckProduct.stock) || 0;
+    const product = activeStockCheckProduct;
+    const timestamp = new Date().toISOString();
+    const movId = `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const movement = {
+      id: movId,
+      timestamp,
+      date: timestamp.slice(0, 10),
+      type: 'STOCK_CHECK',
+      productId: product.id,
+      productCode: product.code || '',
+      productName: product.name,
+      qtyDelta: newQty - prevQty,
+      prevStock: prevQty,
+      newStock: newQty,
+      reason: 'Barcode Stock Check',
+      staffName: 'Admin'
+    };
     activeStockCheckProduct.stock = newQty;
     activeStockCheckProduct.inStock = newQty > 0;
-    saveStockOverrides(false, [activeStockCheckProduct.id]);
+    if (!await saveStockOverrides(false)) {
+      activeStockCheckProduct.stock = prevQty;
+      activeStockCheckProduct.inStock = prevQty > 0;
+      showToast('Stock could not be saved locally.', 'error');
+      return;
+    }
+    try {
+      await saveInventoryStockAndMovement(product, movement);
+    } catch (e) {
+      activeStockCheckProduct.stock = prevQty;
+      activeStockCheckProduct.inStock = prevQty > 0;
+      await saveStockOverrides(false);
+      renderStockTable();
+      updateKpis();
+      showToast(`Stock update failed: ${e.message || 'Check the connection and sign-in.'}`, 'error');
+      return;
+    }
     renderStockTable();
     updateKpis();
 
-    const movId = `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    fetch(`https://adonaibroadcast-11095.firebaseio.com/stock_movements/${movId}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: movId,
-        timestamp: new Date().toISOString(),
-        date: new Date().toISOString().slice(0, 10),
-        type: 'STOCK_CHECK',
-        productId: activeStockCheckProduct.id,
-        productCode: activeStockCheckProduct.code || '',
-        productName: activeStockCheckProduct.name,
-        qtyDelta: newQty - prevQty,
-        prevStock: prevQty,
-        newStock: newQty,
-        reason: 'Barcode Stock Check',
-        staffName: 'Admin'
-      })
-    }).catch(() => {});
-
-    showToast(`Stock updated: ${activeStockCheckProduct.name} (${prevQty} → ${newQty})`, 'success');
+    showToast(`Stock updated: ${product.name} (${prevQty} → ${newQty})`, 'success');
     activeStockCheckProduct = null;
     if (qtyInput) { qtyInput.value = ''; qtyInput.disabled = true; }
     const applyBtn = document.getElementById('stockCheckApplyBtn');

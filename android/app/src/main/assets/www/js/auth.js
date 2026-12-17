@@ -261,16 +261,48 @@ const SHALOM_AUTH = {
     document.head.appendChild(style);
   },
 
-  checkExistingSession() {
+  async waitForFirebaseUser() {
+    if (typeof firebase === "undefined" || !firebase.apps || !firebase.apps.length || !firebase.auth) return null;
+    const auth = firebase.auth();
+    if (auth.currentUser) return auth.currentUser;
+    return new Promise((resolve) => {
+      let unsubscribe = null;
+      let settled = false;
+      const finish = (user) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        if (unsubscribe) unsubscribe();
+        resolve(user);
+      };
+      const timeout = setTimeout(() => finish(null), 5000);
+      unsubscribe = auth.onAuthStateChanged(finish, () => finish(null));
+      if (settled && unsubscribe) unsubscribe();
+    });
+  },
+
+  async checkExistingSession() {
     try {
       const saved = sessionStorage.getItem(this.STORAGE_KEY);
       if (saved) {
-        const user = JSON.parse(saved);
-        if (user && user.email && user.email.toLowerCase() === this.AUTHORIZED_EMAIL.toLowerCase()) {
-          this.unlockInterface(user);
+        const savedUser = JSON.parse(saved);
+        const user = await this.waitForFirebaseUser();
+        if (savedUser && typeof savedUser.email === "string" &&
+            savedUser.email.toLowerCase() === this.AUTHORIZED_EMAIL.toLowerCase() &&
+            user && typeof user.email === "string" && user.emailVerified === true &&
+            user.email.toLowerCase() === this.AUTHORIZED_EMAIL.toLowerCase()) {
+          const session = {
+            email: user.email,
+            name: user.displayName || "John Joyraj",
+            picture: user.photoURL || "",
+            loginTime: savedUser.loginTime || Date.now()
+          };
+          sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(session));
+          this.unlockInterface(session);
           return;
         }
       }
+      sessionStorage.removeItem(this.STORAGE_KEY);
     } catch (e) {
       console.warn("Session check error:", e);
     }
@@ -297,34 +329,8 @@ const SHALOM_AUTH = {
           <span>🔒 Authorized: <strong>${this.AUTHORIZED_EMAIL}</strong></span>
         </div>
 
-        <!-- Method 1: Instant Admin PIN Unlock (Hassle-free) -->
-        <form class="auth-pin-form" id="authPinForm" onsubmit="return false;">
-          <input type="password" id="authPinInput" class="auth-pin-input" placeholder="Admin PIN (Default: 7379)" maxlength="16" autofocus autocomplete="current-password">
-          <button type="submit" id="authPinSubmitBtn" class="auth-pin-btn">
-            Unlock 🔓
-          </button>
-        </form>
-        <div style="font-size: 0.72rem; color: #8ba99b; margin-top: 6px;">
-          🔑 Default Master PIN: <strong>7379</strong>
-        </div>
-
-        <!-- Method 2: Instant Inbound WhatsApp Verification -->
-        <div style="margin-top: 14px;">
-          <button type="button" id="authWaAdminBtn" style="background: linear-gradient(135deg, #25D366, #128C7E); color: #ffffff; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%; box-sizing: border-box; box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);">
-            <span>💬 Unlock with WhatsApp (+91 73793 25499)</span>
-          </button>
-        </div>
-        <div id="authWaContainer" style="display: none; margin-top: 14px;"></div>
-
-        <!-- Divider -->
-        <div class="auth-divider-row">
-          <span class="auth-divider-line"></span>
-          <span style="padding: 0 10px;">OR SIGN IN WITH GOOGLE</span>
-          <span class="auth-divider-line"></span>
-        </div>
-
-        <!-- Method 2: Google Sign-In Container -->
-        <div id="googleSignInButtonBox" class="auth-btn-wrapper">
+        <!-- Google Sign-In Container (Only Authorized Method) -->
+        <div id="googleSignInButtonBox" class="auth-btn-wrapper" style="margin-top: 16px;">
           <div style="font-size: 0.82rem; color: #a4beaf;">Loading Google Sign-In...</div>
         </div>
 
@@ -354,62 +360,6 @@ const SHALOM_AUTH = {
         </div>
       </div>
     `;
-
-    // Handle PIN Unlock
-    const pinForm = document.getElementById("authPinForm");
-    const pinInput = document.getElementById("authPinInput");
-    const alertBox = document.getElementById("authAlertBox");
-
-    const handlePinSubmit = () => {
-      const entered = pinInput.value.trim();
-      const correctPin = this.getMasterPin();
-
-      if (entered === correctPin) {
-        // PIN Verified!
-        const userSession = {
-          email: this.AUTHORIZED_EMAIL,
-          name: "John Joyraj (Admin PIN)",
-          picture: "",
-          loginTime: Date.now()
-        };
-        sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
-        this.unlockInterface(userSession);
-      } else {
-        alertBox.innerHTML = `<strong>❌ Incorrect PIN</strong><br>Default master PIN is <code>7379</code>. Please try again.`;
-        alertBox.style.display = "block";
-        pinInput.value = "";
-        pinInput.focus();
-      }
-    };
-
-    pinForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      handlePinSubmit();
-    });
-
-    // Inbound WhatsApp Verification Handler for Admin
-    document.getElementById("authWaAdminBtn")?.addEventListener("click", () => {
-      const waBox = document.getElementById("authWaContainer");
-      if (!waBox) return;
-      waBox.style.display = waBox.style.display === "block" ? "none" : "block";
-      if (waBox.style.display === "block" && typeof ShalomWhatsAppAuth !== "undefined") {
-        ShalomWhatsAppAuth.renderVerificationCard(waBox, {
-          name: "John Joyraj",
-          phone: "917379325499",
-          onSuccess: (res) => {
-            const userSession = {
-              email: SHALOM_AUTH.AUTHORIZED_EMAIL,
-              name: "John Joyraj (WhatsApp Verified)",
-              phone: res.phone,
-              picture: "",
-              loginTime: Date.now()
-            };
-            sessionStorage.setItem(SHALOM_AUTH.STORAGE_KEY, JSON.stringify(userSession));
-            SHALOM_AUTH.unlockInterface(userSession);
-          }
-        });
-      }
-    });
 
     document.getElementById("authConfigToggleBtn").addEventListener("click", () => {
       const box = document.getElementById("authConfigBox");
@@ -470,7 +420,24 @@ const SHALOM_AUTH = {
     }
   },
 
-  handleCredentialResponse(response) {
+  async signInFirebaseUser(idToken) {
+    if (typeof firebase === "undefined" || !firebase.apps || !firebase.apps.length || !firebase.auth) {
+      throw new Error("Firebase Authentication is not initialized.");
+    }
+    const auth = firebase.auth();
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
+    const result = await auth.signInWithCredential(credential);
+    const user = result.user;
+    if (!user || typeof user.email !== "string" || user.emailVerified !== true ||
+        user.email.toLowerCase() !== this.AUTHORIZED_EMAIL.toLowerCase()) {
+      await auth.signOut();
+      throw new Error("Firebase did not verify the authorized administrator account.");
+    }
+    return user;
+  },
+
+  async handleCredentialResponse(response) {
     const alertBox = document.getElementById("authAlertBox");
     if (!response || !response.credential) {
       if (alertBox) {
@@ -491,15 +458,22 @@ const SHALOM_AUTH = {
 
     const userEmail = payload.email.toLowerCase().trim();
     if (userEmail === this.AUTHORIZED_EMAIL.toLowerCase().trim()) {
-      // ACCESS GRANTED
-      const userSession = {
-        email: payload.email,
-        name: payload.name || "John Joyraj",
-        picture: payload.picture || "",
-        loginTime: Date.now()
-      };
-      sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
-      this.unlockInterface(userSession);
+      try {
+        const firebaseUser = await this.signInFirebaseUser(response.credential);
+        const userSession = {
+          email: firebaseUser.email,
+          name: firebaseUser.displayName || payload.name || "John Joyraj",
+          picture: firebaseUser.photoURL || payload.picture || "",
+          loginTime: Date.now()
+        };
+        sessionStorage.setItem(this.STORAGE_KEY, JSON.stringify(userSession));
+        this.unlockInterface(userSession);
+      } catch (e) {
+        if (alertBox) {
+          alertBox.textContent = `Firebase sign-in failed: ${e.message || "Please try again."}`;
+          alertBox.style.display = "block";
+        }
+      }
     } else {
       // ACCESS DENIED
       if (alertBox) {
@@ -558,9 +532,6 @@ const SHALOM_AUTH = {
         ${avatarHtml}
         <span style="font-weight: 600;">${user.email}</span>
       </div>
-      <button type="button" class="auth-config-toggle" id="changePinHeaderBtn" style="color: #d4af37; font-size: 0.74rem;" title="Change Master PIN">
-        Change PIN
-      </button>
       <button type="button" class="auth-logout-btn" id="erpSignOutBtn" title="Lock Inventory ERP">
         🔒 Sign Out
       </button>
@@ -571,21 +542,13 @@ const SHALOM_AUTH = {
     document.getElementById("erpSignOutBtn").addEventListener("click", () => {
       this.signOut();
     });
-
-    document.getElementById("changePinHeaderBtn").addEventListener("click", () => {
-      const newPin = prompt("Enter new Admin PIN (minimum 4 digits):");
-      if (newPin) {
-        if (this.setMasterPin(newPin)) {
-          alert("Admin PIN updated successfully!");
-        } else {
-          alert("PIN must be at least 4 digits.");
-        }
-      }
-    });
   },
 
   signOut() {
     sessionStorage.removeItem(this.STORAGE_KEY);
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length && firebase.auth) {
+      firebase.auth().signOut().catch((e) => console.warn("Firebase sign-out failed:", e));
+    }
     if (window.google && window.google.accounts && window.google.accounts.id) {
       window.google.accounts.id.disableAutoSelect();
     }

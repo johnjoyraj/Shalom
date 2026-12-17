@@ -120,11 +120,12 @@
       email: entry.email || key.replace(/,/g, "."),
       name: entry.name || "",
       active: entry.active !== false,
+      canEditMrp: entry.canEditMrp === true,
       addedAt: entry.addedAt || ""
     }));
   }
 
-  async function approveBillingStaff(email, name = "") {
+  async function approveBillingStaff(email, name = "", options = {}) {
     const cleanEmail = String(email || "").trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       throw new Error("Please enter a valid Google/Gmail address.");
@@ -148,6 +149,7 @@
       email: cleanEmail,
       name: String(name || "").trim() || cleanEmail.split("@")[0],
       active: true,
+      canEditMrp: Boolean(options && options.canEditMrp),
       addedAt: Date.now()
     };
 
@@ -163,6 +165,14 @@
     return true;
   }
 
+  async function toggleBillingStaffMrpPermission(encodedKeyOrEmail, canEditMrp) {
+    const db = getDb();
+    if (!db) throw new Error("Firebase database not connected.");
+    const key = encodedKeyOrEmail.includes(",") ? encodedKeyOrEmail : toStaffKey(encodedKeyOrEmail);
+    await db.ref(`approved_staff/${key}`).update({ canEditMrp: Boolean(canEditMrp) });
+    return true;
+  }
+
   async function revokeBillingStaff(encodedKeyOrEmail) {
     const db = getDb();
     if (!db) throw new Error("Firebase database not connected.");
@@ -175,10 +185,10 @@
     const clean = String(email || "").trim().toLowerCase();
     if (!clean) return { allowed: false, role: null };
     if (isAdminEmail(clean)) {
-      return { allowed: true, role: "Admin", name: "John Joy Raj", email: clean };
+      return { allowed: true, role: "Admin", name: "John Joy Raj", email: clean, canEditMrp: true };
     }
     const db = getDb();
-    if (!db) return { allowed: false, role: null };
+    if (!db) return { allowed: false, role: null, canEditMrp: false };
     const key = encodeEmailKey(clean);
     const snap = await db.ref(`approved_staff/${key}`).once("value");
     const data = snap.val();
@@ -187,10 +197,11 @@
         allowed: true,
         role: "Billing Staff",
         name: data.name || clean.split("@")[0],
-        email: clean
+        email: clean,
+        canEditMrp: data.canEditMrp === true
       };
     }
-    return { allowed: false, role: null };
+    return { allowed: false, role: null, canEditMrp: false };
   }
 
   function watchBillingAccess(email, onStatusChange) {
@@ -273,6 +284,7 @@
     listApprovedStaff,
     approveBillingStaff,
     toggleBillingStaffActive,
+    toggleBillingStaffMrpPermission,
     revokeBillingStaff,
     checkBillingAccess,
     watchBillingAccess,

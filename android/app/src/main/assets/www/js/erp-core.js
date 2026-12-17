@@ -24,7 +24,10 @@
     OPENING_BALANCES: "shalom_opening_balances_v1",
     CASH_TRANSFERS: "shalom_cash_transfers_v1",
     CASH_DIFFERENCES: "shalom_cash_differences_v1",
-    ATTENDANCE: "shalom_staff_attendance_v1"
+    ATTENDANCE: "shalom_staff_attendance_v1",
+    CUSTOM_PRODUCTS: "shalom_custom_products_v1",
+    PRODUCT_EDITS: "shalom_product_edits_v1",
+    DELETED_PRODUCTS: "shalom_deleted_products_v1"
   };
 
   function safeReadJSON(key, fallback) {
@@ -54,6 +57,14 @@
     const cleanId = sanitizeFirebaseKey(id);
     if (!cleanId) return false;
     const data = JSON.parse(JSON.stringify(payload));
+    if (node === "stock") {
+      const db = typeof ShalomCloudSync !== "undefined" && ShalomCloudSync.isReady && ShalomCloudSync.isReady()
+        ? ShalomCloudSync.db
+        : (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length ? firebase.database() : null);
+      if (!db) return false;
+      await db.ref(`${node}/${cleanId}`).set(data);
+      return true;
+    }
     let ok = false;
     try {
       const resp = await fetch(`${FIREBASE_BASE_URL}/${node}/${cleanId}.json`, {
@@ -116,18 +127,19 @@
     return Math.max(0, Number(product.stock) || 0);
   }
 
-  async function setLiveStock(productId, newQty) {
+  async function setLiveStock(productId, newQty, options = {}) {
     const overrides = getStockOverrides();
     overrides[productId] = Math.max(0, Number(newQty) || 0);
     safeWriteJSON(KEYS.STOCK, overrides);
-    // Sync individual stock override to Firebase /stock/{productId}
-    try {
-      await firebasePut("stock", productId, {
-        productId,
-        stock: overrides[productId],
-        updatedAt: new Date().toISOString()
-      });
-    } catch (e) {}
+    if (options.syncCloud !== false) {
+      try {
+        await firebasePut("stock", productId, {
+          productId,
+          stock: overrides[productId],
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
     return overrides[productId];
   }
 
@@ -135,8 +147,7 @@
     return safeReadJSON(KEYS.STOCK_MOVEMENTS, []);
   }
 
-  async function recordStockMovement(entry) {
-    const movements = getStockMovements();
+  async function recordStockMovement(entry, options = {}) {
     const record = {
       id: entry.id || `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       timestamp: entry.timestamp || new Date().toISOString(),
@@ -154,10 +165,11 @@
       staffId: entry.staffId || (getActiveStaff()?.id || ""),
       staffName: entry.staffName || (getActiveStaff()?.name || "Admin")
     };
+    const movements = getStockMovements().filter(item => item && item.id !== record.id);
     movements.unshift(record);
     // Keep last 2000 movements in localStorage to avoid quota bloat; full history in Firebase
     safeWriteJSON(KEYS.STOCK_MOVEMENTS, movements.slice(0, 2000));
-    await firebasePut("stock_movements", record.id, record);
+    if (options.syncCloud !== false) await firebasePut("stock_movements", record.id, record);
     return record;
   }
 
@@ -327,7 +339,7 @@
     return overrides[productId];
   }
 
-  async function setProductMrpOverride(productId, mrpRate) {
+  async function setProductMrpOverride(productId, mrpRate, options = {}) {
     const num = Number(mrpRate);
     if (isNaN(num) || num < 0) return null;
     const rounded = Math.round(num * 100) / 100;
@@ -344,7 +356,7 @@
       if (prod) prod.mrp = rounded;
     }
     safeWriteJSON(KEYS.COST_OVERRIDES, overrides);
-    await firebasePut("cost_overrides", productId, overrides[productId]);
+    if (options.syncCloud !== false) await firebasePut("cost_overrides", productId, overrides[productId]);
     return overrides[productId];
   }
 
@@ -731,17 +743,156 @@
     return record;
   }
 
+  // =========================================================================
+  // SINGLE SOURCE OF TRUTH: CATALOG, CUSTOM PRODUCTS, EDITS & STOCK COUNTS
+  // =========================================================================
+  function getCustomProducts() {
+    return safeReadJSON(KEYS.CUSTOM_PRODUCTS, []);
+  }
+
+  function getProductEdits() {
+    return safeReadJSON(KEYS.PRODUCT_EDITS, {});
+  }
+
+  function getDeletedProductIds() {
+    const arr = safeReadJSON(KEYS.DELETED_PRODUCTS, []);
+    return new Set(Array.isArray(arr) ? arr : []);
+  }
+
+  async function saveCustomProduct(prod) {
+    const list = getCustomProducts();
+    const id = prod.id || `custom-${Date.now()}`;
+    const record = {
+      id,
+      code: String(prod.code || id).trim(),
+      barcode: String(prod.barcode || prod.code || id).trim(),
+      name: String(prod.name || "").trim(),
+      category: prod.category || "kerala-food",
+      categoryName: prod.categoryName || "Kerala Food",
+      subCategory: prod.subCategory || "General",
+      unit: prod.unit || "Pack",
+      price: Number(prod.price) || 0,
+      mrp: Number(prod.mrp) || Number(prod.price) || 0,
+      wholesaleCost: Number(prod.wholesaleCost) || 0,
+      gstRate: Number(prod.gstRate) || 0,
+      hsnCode: String(prod.hsnCode || "").trim(),
+      stock: Math.max(0, Number(prod.stock) || 0),
+      inStock: (Number(prod.stock) || 0) > 0,
+      image: prod.image || "images/hero.jpg",
+      createdAt: new Date().toISOString()
+    };
+    const filtered = list.filter(p => p.id !== id);
+    filtered.unshift(record);
+    safeWriteJSON(KEYS.CUSTOM_PRODUCTS, filtered);
+    if (record.wholesaleCost > 0 || record.hsnCode || record.gstRate >= 0) {
+      await setProductCostOverride(id, {
+        wholesaleCost: record.wholesaleCost,
+        gstRate: record.gstRate,
+        hsnCode: record.hsnCode
+      });
+    }
+    await setLiveStock(id, record.stock);
+    await firebasePut("custom_products", id, record);
+    return record;
+  }
+
+  async function saveProductEdit(productId, patch) {
+    const edits = getProductEdits();
+    const prev = edits[productId] || {};
+    const merged = {
+      ...prev,
+      ...(patch.name !== undefined ? { name: String(patch.name).trim() } : {}),
+      ...(patch.category !== undefined ? { category: patch.category } : {}),
+      ...(patch.categoryName !== undefined ? { categoryName: patch.categoryName } : {}),
+      ...(patch.unit !== undefined ? { unit: String(patch.unit).trim() } : {}),
+      ...(patch.price !== undefined ? { price: Number(patch.price) || 0 } : {}),
+      ...(patch.mrp !== undefined ? { mrp: Number(patch.mrp) || 0 } : {}),
+      ...(patch.gstRate !== undefined ? { gstRate: Number(patch.gstRate) || 0 } : {}),
+      ...(patch.hsnCode !== undefined ? { hsnCode: String(patch.hsnCode).trim() } : {}),
+      updatedAt: new Date().toISOString()
+    };
+    edits[productId] = merged;
+    safeWriteJSON(KEYS.PRODUCT_EDITS, edits);
+    if (patch.gstRate !== undefined || patch.hsnCode !== undefined) {
+      await setProductCostOverride(productId, {
+        ...(patch.gstRate !== undefined ? { gstRate: Number(patch.gstRate) || 0 } : {}),
+        ...(patch.hsnCode !== undefined ? { hsnCode: String(patch.hsnCode).trim() } : {})
+      });
+    }
+    if (patch.mrp !== undefined) {
+      await setProductMrpOverride(productId, Number(patch.mrp) || 0);
+    }
+    await firebasePut("product_edits", productId, merged);
+    return merged;
+  }
+
+  function getActiveCatalog(baseList) {
+    const base = Array.isArray(baseList)
+      ? baseList
+      : (typeof SHALOM_PRODUCTS !== "undefined" && Array.isArray(SHALOM_PRODUCTS) ? SHALOM_PRODUCTS : []);
+    const custom = getCustomProducts();
+    const edits = getProductEdits();
+    const deleted = getDeletedProductIds();
+    const overrides = getStockOverrides();
+    const mrpSaved = safeReadJSON("shalom_mrp_overrides_v1", {});
+
+    const byId = new Map();
+    [...custom, ...base].forEach(p => {
+      if (!p || !p.id || deleted.has(p.id) || byId.has(p.id)) return;
+      const e = edits[p.id] || {};
+      const liveQty = overrides[p.id] !== undefined ? Math.max(0, Number(overrides[p.id]) || 0) : Math.max(0, Number(p.stock) || 0);
+      const mrpVal = e.mrp !== undefined ? Number(e.mrp) : (mrpSaved[p.id] !== undefined ? Number(mrpSaved[p.id]) : Number(p.mrp || p.price || 0));
+      byId.set(p.id, {
+        ...p,
+        ...e,
+        mrp: mrpVal,
+        stock: liveQty,
+        inStock: liveQty > 0
+      });
+    });
+    return Array.from(byId.values());
+  }
+
+  function getInventorySummary(baseList) {
+    const items = getActiveCatalog(baseList);
+    let inStock = 0, lowStock = 0, outStock = 0, totalUnits = 0, totalSellingValue = 0;
+    items.forEach(p => {
+      const qty = Math.max(0, Number(p.stock) || 0);
+      totalUnits += qty;
+      totalSellingValue += qty * (Number(p.price) || 0);
+      if (qty <= 0) outStock++;
+      else if (qty <= 2) lowStock++;
+      else inStock++;
+    });
+    return {
+      totalSkus: items.length,
+      inStock,
+      lowStock,
+      outStock,
+      lowOrOut: lowStock + outStock,
+      totalUnits,
+      totalSellingValue
+    };
+  }
+
   global.ShalomERPCore = {
     FIREBASE_BASE_URL,
     KEYS,
     safeReadJSON,
     safeWriteJSON,
+    sanitizeFirebaseKey,
     firebasePut,
     firebaseGetAll,
     mergeById,
     getStockOverrides,
     getLiveStock,
     setLiveStock,
+    getCustomProducts,
+    getProductEdits,
+    saveCustomProduct,
+    saveProductEdit,
+    getActiveCatalog,
+    getInventorySummary,
     getStockMovements,
     recordStockMovement,
     syncStockMovementsFromCloud,

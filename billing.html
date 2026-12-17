@@ -1633,6 +1633,10 @@
               📷 Scan Barcode
             </button>
 
+            <button class="btn-action btn-outline" onclick="openStaffStockCheck()" style="border-color:#34d399;color:#6ee7b7;">
+              📋 Stock Check
+            </button>
+
             <button class="btn-action btn-emerald" onclick="openCustomItemModal()">
               ➕ Custom Item
             </button>
@@ -2294,6 +2298,39 @@
     </div>
   </div>
 
+  <!-- STAFF STOCK CHECK: submissions are staged for admin approval -->
+  <div class="modal-overlay" id="staffStockCheckModal" style="z-index:1200;">
+    <div class="modal-card" style="max-width:660px;width:96%;max-height:92vh;overflow:auto;">
+      <div class="modal-header">
+        <h2>📋 Staff Stock Check</h2>
+        <button class="modal-close-btn" onclick="closeStaffStockCheck()">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="staffStockDraftBanner" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:10px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.4);font-size:.82rem;color:#bae6fd;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <input id="staffStockSearch" class="form-ctrl" style="flex:1;min-width:190px;" placeholder="Scan barcode or search item name / code..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();staffStockFind(this.value);}">
+          <button class="btn-action btn-gold" onclick="staffStockFind(document.getElementById('staffStockSearch').value)">Search</button>
+          <button class="btn-action btn-outline" onclick="openStaffStockScanner()">📷 Scan</button>
+        </div>
+        <div id="staffStockSearchResults" style="display:none;margin-bottom:10px;max-height:190px;overflow-y:auto;border:1px solid var(--gold-border);border-radius:10px;padding:6px;background:rgba(15,23,42,0.85);"></div>
+        <div id="staffStockCurrentItem" style="color:#94a3b8;font-size:.9rem;">Scan or search an item to begin.</div>
+        <div id="staffStockRows" style="margin-top:12px;"></div>
+        <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:14px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-action btn-outline" onclick="saveStaffStockDraft(true)">💾 Save Draft</button>
+            <button class="btn-action btn-outline" onclick="resumeStaffStockDraft()" id="staffStockResumeBtn" style="display:none;">📂 Resume Draft</button>
+            <button class="btn-action btn-outline" onclick="discardStaffStockDraft()" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">🗑️ Discard</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-action btn-outline" onclick="closeStaffStockCheck()">Close (Keep Draft)</button>
+            <button class="btn-action btn-emerald" onclick="submitStaffStockCheck()">Submit for Admin Approval</button>
+          </div>
+        </div>
+        <div id="staffStockMessage" role="status" style="margin-top:10px;font-size:.85rem;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ====================================================================
        MODAL 4: CUSTOM UNCATALOGUED ITEM ENTRY
        ==================================================================== -->
@@ -2380,7 +2417,7 @@
 
   <!-- Google Cloud Real-time Database Sync Handler -->
   <script src="js/cloud-sync.js"></script>
-  <script src="js/firebase-google-auth.js?v=20261204"></script>
+  <script src="js/firebase-google-auth.js?v=20261217"></script>
   <script src="js/orders.js"></script>
   <script src="js/erp-core.js?v=20261208"></script>
   <script src="js/store-automations.js?v=20261204"></script>
@@ -2438,6 +2475,9 @@
     let isScanCooldown = false;
     let audioCtx = null;
     let lastGeneratedBillForPreview = null;
+    let staffStockScannerMode = false;
+    let staffStockRows = [];
+    let staffStockCamera = null;
 
     // Master Product Catalog Array (from products.js, fallback if needed)
     let masterCatalog = [];
@@ -2527,7 +2567,9 @@
 
     // Initialize Products Catalog with stock overrides
     function initMasterCatalog() {
-      if (typeof SHALOM_PRODUCTS !== 'undefined' && Array.isArray(SHALOM_PRODUCTS)) {
+      if (typeof ShalomERPCore !== 'undefined' && typeof ShalomERPCore.getActiveCatalog === 'function') {
+        masterCatalog = ShalomERPCore.getActiveCatalog();
+      } else if (typeof SHALOM_PRODUCTS !== 'undefined' && Array.isArray(SHALOM_PRODUCTS)) {
         masterCatalog = [...SHALOM_PRODUCTS];
       } else {
         // High quality fallback items
@@ -2817,9 +2859,11 @@
         }
         activeStaff = {
           id: 'gstaff-' + user.uid,
+          uid: user.uid,
           name: access.name || user.displayName || user.email,
           email: access.email,
           role: access.role,
+          canEditMrp: Boolean(access.canEditMrp),
           avatar: access.role === 'Admin' ? '👑' : '👤'
         };
         localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF, JSON.stringify(activeStaff));
@@ -2828,9 +2872,16 @@
         closeStaffModal();
 
         if (billingAccessUnsubscribe) billingAccessUnsubscribe();
-        billingAccessUnsubscribe = ShalomGoogleAuth.watchBillingAccess(user.email, (stillAllowed) => {
+        billingAccessUnsubscribe = ShalomGoogleAuth.watchBillingAccess(user.email, (stillAllowed, staffData) => {
           if (!stillAllowed) {
             denyAndRedirectUnapproved('Access denied: Your email is not approved for billing');
+            return;
+          }
+          if (activeStaff && staffData) {
+            activeStaff.canEditMrp = activeStaff.role === 'Admin' || staffData.canEditMrp === true;
+            if (document.getElementById('staffStockCheckModal')?.classList.contains('open')) {
+              renderStaffStockRows();
+            }
           }
         });
       });
@@ -3520,7 +3571,308 @@
       await startCameraScanning();
     }
 
-    function onBarcodeDecoded(decodedText) {
+    // STAFF STOCK CHECK — records are submitted to /stock_check only; live stock is untouched.
+    const STAFF_STOCK_DRAFT_PREFIX = 'shalom_staff_stock_draft_v1_';
+    let staffStockDraftSyncTimer = null;
+
+    function getStaffStockIdentity() {
+      const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      const uid = user?.uid || activeStaff?.uid || activeStaff?.id || 'guest';
+      const name = user?.displayName || activeStaff?.name || user?.email || 'Staff';
+      return { user, uid, name };
+    }
+
+    function getStaffStockDraftKey() {
+      return STAFF_STOCK_DRAFT_PREFIX + getStaffStockIdentity().uid;
+    }
+
+    function canStaffEditMrp() {
+      return Boolean(activeStaff && (activeStaff.role === 'Admin' || activeStaff.canEditMrp === true));
+    }
+
+    function getStockCheckCatalog() {
+      if (typeof ShalomERPCore !== 'undefined' && typeof ShalomERPCore.getActiveCatalog === 'function') {
+        const active = ShalomERPCore.getActiveCatalog();
+        if (Array.isArray(active) && active.length) return active;
+      }
+      return Array.isArray(masterCatalog) ? masterCatalog : [];
+    }
+
+    function readLocalStaffStockDraft() {
+      try {
+        const raw = localStorage.getItem(getStaffStockDraftKey());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.rows)) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
+    async function readCloudStaffStockDraft() {
+      const { user } = getStaffStockIdentity();
+      if (!user || typeof firebase === 'undefined' || !firebase.database) return null;
+      try {
+        const snap = await firebase.database().ref(`stock_check_drafts/${user.uid}`).once('value');
+        const val = snap.val();
+        if (val && Array.isArray(val.rows)) return val;
+      } catch (e) {
+        console.warn('Could not read cloud stock draft', e);
+      }
+      return null;
+    }
+
+    async function saveStaffStockDraft(explicitFeedback = false) {
+      const { user, uid, name } = getStaffStockIdentity();
+      const payload = {
+        staffUid: uid,
+        staffName: name,
+        updatedAt: new Date().toISOString(),
+        rows: staffStockRows
+      };
+      try {
+        if (staffStockRows.length) {
+          localStorage.setItem(getStaffStockDraftKey(), JSON.stringify(payload));
+        } else {
+          localStorage.removeItem(getStaffStockDraftKey());
+        }
+      } catch (e) {
+        console.warn('Local draft save failed', e);
+      }
+
+      const syncCloud = async () => {
+        if (!user || typeof firebase === 'undefined' || !firebase.database) return;
+        const ref = firebase.database().ref(`stock_check_drafts/${user.uid}`);
+        if (staffStockRows.length) await ref.set(payload);
+        else await ref.remove();
+      };
+
+      if (explicitFeedback) {
+        const msg = document.getElementById('staffStockMessage');
+        try {
+          await syncCloud();
+          if (msg) msg.innerHTML = `<span style="color:#6ee7b7">💾 Draft saved (${staffStockRows.length} item${staffStockRows.length === 1 ? '' : 's'}). Safe to refresh or close.</span>`;
+        } catch (err) {
+          if (msg) msg.innerHTML = `<span style="color:#fde68a">💾 Saved locally; cloud draft sync failed: ${escapeStockHtml(err.message || '')}</span>`;
+        }
+      } else {
+        clearTimeout(staffStockDraftSyncTimer);
+        staffStockDraftSyncTimer = setTimeout(() => { syncCloud().catch(() => {}); }, 500);
+      }
+      updateStaffStockDraftBanner();
+    }
+
+    function updateStaffStockDraftBanner() {
+      const banner = document.getElementById('staffStockDraftBanner');
+      const resumeBtn = document.getElementById('staffStockResumeBtn');
+      const localDraft = readLocalStaffStockDraft();
+      const hasDraft = Boolean(localDraft && Array.isArray(localDraft.rows) && localDraft.rows.length);
+      if (resumeBtn) resumeBtn.style.display = hasDraft && !staffStockRows.length ? 'inline-flex' : 'none';
+      if (!banner) return;
+      if (staffStockRows.length) {
+        banner.style.display = 'flex';
+        banner.innerHTML = `<span>📝 Auto-saving draft for <strong>${escapeStockHtml(getStaffStockIdentity().name)}</strong> (${staffStockRows.length} item${staffStockRows.length === 1 ? '' : 's'})</span>`;
+      } else if (hasDraft) {
+        banner.style.display = 'flex';
+        banner.innerHTML = `<span>📂 Saved draft found (${localDraft.rows.length} items, ${escapeStockHtml(new Date(localDraft.updatedAt || Date.now()).toLocaleString('en-IN'))})</span><button class="btn-action btn-gold" style="padding:4px 10px;font-size:.76rem;" onclick="resumeStaffStockDraft()">Resume Draft</button>`;
+      } else {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+      }
+    }
+
+    async function resumeStaffStockDraft() {
+      const localDraft = readLocalStaffStockDraft();
+      const cloudDraft = await readCloudStaffStockDraft();
+      const pick = (!localDraft || (cloudDraft && String(cloudDraft.updatedAt || '') > String(localDraft.updatedAt || '')))
+        ? cloudDraft
+        : localDraft;
+      if (!pick || !Array.isArray(pick.rows) || !pick.rows.length) {
+        document.getElementById('staffStockMessage').innerHTML = '<span style="color:#94a3b8">No saved draft found for your account.</span>';
+        return;
+      }
+      staffStockRows = pick.rows.map(r => ({ ...r }));
+      renderStaffStockRows();
+      updateStaffStockDraftBanner();
+      document.getElementById('staffStockMessage').innerHTML = `<span style="color:#6ee7b7">📂 Resumed draft with ${staffStockRows.length} item(s).</span>`;
+    }
+
+    async function discardStaffStockDraft(skipConfirm = false) {
+      if (!skipConfirm && staffStockRows.length && !confirm('Discard your unfinished stock check draft?')) return;
+      staffStockRows = [];
+      try { localStorage.removeItem(getStaffStockDraftKey()); } catch (e) {}
+      const { user } = getStaffStockIdentity();
+      if (user && typeof firebase !== 'undefined' && firebase.database) {
+        firebase.database().ref(`stock_check_drafts/${user.uid}`).remove().catch(() => {});
+      }
+      renderStaffStockRows();
+      updateStaffStockDraftBanner();
+      const msg = document.getElementById('staffStockMessage');
+      if (msg && !skipConfirm) msg.innerHTML = '<span style="color:#94a3b8">Draft discarded.</span>';
+    }
+
+    async function openStaffStockCheck() {
+      if (!activeStaff) { alert('Please sign in as staff before starting a stock check.'); return; }
+      const resultsEl = document.getElementById('staffStockSearchResults');
+      if (resultsEl) { resultsEl.style.display = 'none'; resultsEl.innerHTML = ''; }
+      document.getElementById('staffStockCurrentItem').textContent = 'Scan or search an item to begin.';
+      document.getElementById('staffStockMessage').textContent = '';
+      document.getElementById('staffStockCheckModal').classList.add('open');
+
+      const localDraft = readLocalStaffStockDraft();
+      const cloudDraft = await readCloudStaffStockDraft();
+      const bestDraft = (!localDraft || (cloudDraft && String(cloudDraft.updatedAt || '') > String(localDraft.updatedAt || '')))
+        ? cloudDraft
+        : localDraft;
+      if (bestDraft && Array.isArray(bestDraft.rows) && bestDraft.rows.length) {
+        staffStockRows = bestDraft.rows.map(r => ({ ...r }));
+        try { localStorage.setItem(getStaffStockDraftKey(), JSON.stringify(bestDraft)); } catch (e) {}
+        document.getElementById('staffStockMessage').innerHTML = `<span style="color:#bae6fd">📂 Recovered your saved draft (${staffStockRows.length} item${staffStockRows.length === 1 ? '' : 's'}).</span>`;
+      } else {
+        staffStockRows = [];
+      }
+      renderStaffStockRows();
+      updateStaffStockDraftBanner();
+      setTimeout(() => document.getElementById('staffStockSearch')?.focus(), 80);
+    }
+
+    async function closeStaffStockCheck() {
+      staffStockScannerMode = false;
+      if (html5QrScannerInstance) await stopCameraScanning();
+      document.getElementById('cameraScannerModal')?.classList.remove('open');
+      document.getElementById('staffStockCheckModal')?.classList.remove('open');
+    }
+
+    async function openStaffStockScanner() {
+      staffStockScannerMode = true;
+      document.getElementById('staffStockCheckModal').classList.remove('open');
+      openCameraScannerModal();
+    }
+
+    async function selectStaffStockProduct(found) {
+      const resultsEl = document.getElementById('staffStockSearchResults');
+      if (resultsEl) { resultsEl.style.display = 'none'; resultsEl.innerHTML = ''; }
+      let liveQty = Number(found.stock) || 0;
+      let liveStockUpdatedAt = '';
+      try {
+        const productKey = ShalomERPCore.sanitizeFirebaseKey(found.id);
+        if (!productKey) throw new Error('Invalid product ID.');
+        const snapshot = await firebase.database().ref(`stock/${productKey}`).once('value');
+        const cloud = snapshot.val();
+        if (cloud !== null) {
+          const cloudQty = cloud && typeof cloud === 'object' && cloud.stock !== undefined ? cloud.stock : cloud;
+          liveQty = Number(cloudQty);
+          if (!Number.isFinite(liveQty) || liveQty < 0) throw new Error('Cloud stock is invalid.');
+          liveStockUpdatedAt = cloud && typeof cloud === 'object' && typeof cloud.updatedAt === 'string' ? cloud.updatedAt : '';
+        }
+      } catch (e) {
+        console.warn('Could not verify cloud stock for stock check', e);
+        alert('Could not verify current cloud stock. Check the connection and try again.');
+        return;
+      }
+      const mrp = Number(found.mrp || found.price || 0);
+      const existing = staffStockRows.find(r => r.productId === found.id);
+      if (existing) {
+        existing.actualStock = Number(existing.actualStock) + 1;
+        existing.currentStock = liveQty;
+        existing.currentStockUpdatedAt = liveStockUpdatedAt;
+      } else {
+        staffStockRows.push({
+          productId: found.id,
+          productName: found.name,
+          barcode: found.code || found.id,
+          currentStock: liveQty,
+          currentStockUpdatedAt: liveStockUpdatedAt,
+          actualStock: 1,
+          currentMrp: mrp,
+          actualMrp: mrp
+        });
+      }
+      document.getElementById('staffStockCurrentItem').innerHTML = `<strong>${escapeStockHtml(found.name)}</strong><br>Barcode: ${escapeStockHtml(found.code || found.id)} · Current stock: ${liveQty} · MRP: ₹${mrp.toFixed(2)}`;
+      document.getElementById('staffStockSearch').value = '';
+      renderStaffStockRows();
+      saveStaffStockDraft(false);
+    }
+
+    async function staffStockFind(raw) {
+      const q = String(raw || '').trim().toLowerCase();
+      if (!q) return;
+      const catalog = getStockCheckCatalog();
+      const resultsEl = document.getElementById('staffStockSearchResults');
+      const exact = catalog.find(p => String(p.code || '').trim().toLowerCase() === q || String(p.id || '').toLowerCase() === q);
+      if (exact) {
+        await selectStaffStockProduct(exact);
+        return;
+      }
+      const matches = catalog.filter(p =>
+        String(p.name || '').toLowerCase().includes(q) ||
+        String(p.code || '').toLowerCase().includes(q) ||
+        String(p.id || '').toLowerCase().includes(q)
+      );
+      if (!matches.length) {
+        if (resultsEl) { resultsEl.style.display = 'none'; resultsEl.innerHTML = ''; }
+        document.getElementById('staffStockCurrentItem').innerHTML = '<span style="color:#fca5a5">Item not found in the loaded product catalogue.</span>';
+        return;
+      }
+      if (matches.length === 1) {
+        await selectStaffStockProduct(matches[0]);
+        return;
+      }
+      window._staffStockMatchedProducts = matches.slice(0, 25);
+      if (resultsEl) {
+        resultsEl.style.display = 'block';
+        resultsEl.innerHTML = `<div style="font-size:.76rem;color:#94a3b8;padding:4px 6px;">${matches.length} matching item(s) — select one:</div>` +
+          window._staffStockMatchedProducts.map((p, idx) => `
+            <button type="button" onclick="selectStaffStockProduct(window._staffStockMatchedProducts[${idx}])" style="width:100%;text-align:left;padding:7px 10px;margin-top:4px;border-radius:8px;border:1px solid rgba(212,175,55,0.25);background:rgba(30,41,59,0.75);color:#f8fafc;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span><strong>${escapeStockHtml(p.name)}</strong> <small style="color:#94a3b8;">(${escapeStockHtml(p.code || p.id)})</small></span>
+              <span style="font-size:.78rem;color:#6ee7b7;white-space:nowrap;">Stock: ${Number(p.stock)||0} · ₹${Number(p.mrp || p.price || 0).toFixed(2)}</span>
+            </button>
+          `).join('');
+      }
+    }
+
+    function escapeStockHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function renderStaffStockRows() {
+      const host = document.getElementById('staffStockRows');
+      const allowMrp = canStaffEditMrp();
+      host.innerHTML = staffStockRows.map((r,i) => `<div style="border:1px solid var(--gold-border);border-radius:10px;padding:10px;margin-bottom:8px;">
+        <div style="font-weight:700;margin-bottom:6px;">${escapeStockHtml(r.productName)} <small style="color:#94a3b8;">(${escapeStockHtml(r.barcode)})</small></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:.8rem;color:#cbd5e1;margin-bottom:7px;">
+          <span>Current stock: <b>${r.currentStock}</b></span><span>Current MRP: <b>₹${Number(r.currentMrp).toFixed(2)}</b></span>
+          <label>Actual stock<input class="form-ctrl" type="number" min="0" step="1" value="${r.actualStock}" onchange="staffStockRows[${i}].actualStock=Math.max(0,Number(this.value)||0);saveStaffStockDraft(false)"></label>
+          <label>Actual MRP ${allowMrp ? '' : '<small style="color:#94a3b8;">(Locked)</small>'}<input class="form-ctrl" type="number" min="0" step="0.01" value="${allowMrp ? r.actualMrp : r.currentMrp}" ${allowMrp ? '' : 'readonly disabled title="MRP edit permission required"'} onchange="if(canStaffEditMrp()){staffStockRows[${i}].actualMrp=Math.max(0,Number(this.value)||0);saveStaffStockDraft(false);}"></label>
+        </div><button class="btn-action btn-outline" style="padding:4px 8px;font-size:.75rem;" onclick="staffStockRows.splice(${i},1);renderStaffStockRows();saveStaffStockDraft(false)">Remove</button>
+      </div>`).join('') || '<div style="color:#94a3b8;text-align:center;padding:12px;">No items added yet.</div>';
+    }
+
+    async function submitStaffStockCheck() {
+      if (!staffStockRows.length) { alert('Scan or search at least one item.'); return; }
+      const user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      if (!user) { alert('Please sign in with your approved Google staff account. PIN-only sessions cannot submit cloud stock checks.'); return; }
+      const message = document.getElementById('staffStockMessage');
+      message.textContent = 'Submitting...';
+      const allowMrp = canStaffEditMrp();
+      const records = staffStockRows.map(r => ({
+        ...r,
+        actualMrp: allowMrp ? Number(r.actualMrp) : Number(r.currentMrp),
+        status:'pending',
+        submittedBy: activeStaff?.name || user.displayName || user.email,
+        submittedByUid:user.uid,
+        submittedByEmail:user.email || '',
+        timestamp:new Date().toISOString()
+      }));
+      try {
+        const ref = firebase.database().ref('stock_check');
+        for (const record of records) await ref.push(record);
+        await discardStaffStockDraft(true);
+        message.innerHTML = '<span style="color:#6ee7b7">Submitted successfully. Admin approval is pending. Live stock has not been changed.</span>';
+      } catch (err) {
+        console.error('Stock check submit failed', err);
+        message.innerHTML = `<span style="color:#fca5a5">Submission failed: ${escapeStockHtml(err.message || 'Database permission denied')}. Your draft is preserved.</span>`;
+      }
+    }
+
+    async function onBarcodeDecoded(decodedText) {
       const now = Date.now();
 
       // Enforce 4-second break between barcode scans
@@ -3530,6 +3882,15 @@
 
       const code = decodedText.trim();
       if (!code) return;
+      if (staffStockScannerMode) {
+        lastScanTimestamp = now;
+        await stopCameraScanning();
+        document.getElementById('cameraScannerModal').classList.remove('open');
+        staffStockScannerMode = false;
+        document.getElementById('staffStockCheckModal').classList.add('open');
+        staffStockFind(code);
+        return;
+      }
 
       const found = masterCatalog.find(p => 
         (p.code && p.code.toLowerCase() === code.toLowerCase()) ||

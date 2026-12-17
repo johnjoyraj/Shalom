@@ -57,6 +57,14 @@
     const cleanId = sanitizeFirebaseKey(id);
     if (!cleanId) return false;
     const data = JSON.parse(JSON.stringify(payload));
+    if (node === "stock") {
+      const db = typeof ShalomCloudSync !== "undefined" && ShalomCloudSync.isReady && ShalomCloudSync.isReady()
+        ? ShalomCloudSync.db
+        : (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length ? firebase.database() : null);
+      if (!db) return false;
+      await db.ref(`${node}/${cleanId}`).set(data);
+      return true;
+    }
     let ok = false;
     try {
       const resp = await fetch(`${FIREBASE_BASE_URL}/${node}/${cleanId}.json`, {
@@ -119,18 +127,19 @@
     return Math.max(0, Number(product.stock) || 0);
   }
 
-  async function setLiveStock(productId, newQty) {
+  async function setLiveStock(productId, newQty, options = {}) {
     const overrides = getStockOverrides();
     overrides[productId] = Math.max(0, Number(newQty) || 0);
     safeWriteJSON(KEYS.STOCK, overrides);
-    // Sync individual stock override to Firebase /stock/{productId}
-    try {
-      await firebasePut("stock", productId, {
-        productId,
-        stock: overrides[productId],
-        updatedAt: new Date().toISOString()
-      });
-    } catch (e) {}
+    if (options.syncCloud !== false) {
+      try {
+        await firebasePut("stock", productId, {
+          productId,
+          stock: overrides[productId],
+          updatedAt: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
     return overrides[productId];
   }
 
@@ -138,8 +147,7 @@
     return safeReadJSON(KEYS.STOCK_MOVEMENTS, []);
   }
 
-  async function recordStockMovement(entry) {
-    const movements = getStockMovements();
+  async function recordStockMovement(entry, options = {}) {
     const record = {
       id: entry.id || `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       timestamp: entry.timestamp || new Date().toISOString(),
@@ -157,10 +165,11 @@
       staffId: entry.staffId || (getActiveStaff()?.id || ""),
       staffName: entry.staffName || (getActiveStaff()?.name || "Admin")
     };
+    const movements = getStockMovements().filter(item => item && item.id !== record.id);
     movements.unshift(record);
     // Keep last 2000 movements in localStorage to avoid quota bloat; full history in Firebase
     safeWriteJSON(KEYS.STOCK_MOVEMENTS, movements.slice(0, 2000));
-    await firebasePut("stock_movements", record.id, record);
+    if (options.syncCloud !== false) await firebasePut("stock_movements", record.id, record);
     return record;
   }
 
@@ -330,7 +339,7 @@
     return overrides[productId];
   }
 
-  async function setProductMrpOverride(productId, mrpRate) {
+  async function setProductMrpOverride(productId, mrpRate, options = {}) {
     const num = Number(mrpRate);
     if (isNaN(num) || num < 0) return null;
     const rounded = Math.round(num * 100) / 100;
@@ -347,7 +356,7 @@
       if (prod) prod.mrp = rounded;
     }
     safeWriteJSON(KEYS.COST_OVERRIDES, overrides);
-    await firebasePut("cost_overrides", productId, overrides[productId]);
+    if (options.syncCloud !== false) await firebasePut("cost_overrides", productId, overrides[productId]);
     return overrides[productId];
   }
 
@@ -871,6 +880,7 @@
     KEYS,
     safeReadJSON,
     safeWriteJSON,
+    sanitizeFirebaseKey,
     firebasePut,
     firebaseGetAll,
     mergeById,

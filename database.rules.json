@@ -69,7 +69,24 @@
 
     "stock": {
       ".read": true,
-      ".write": "auth != null && ((auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com') || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)"
+      "$productId": {
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com' && (!newData.child('stockCheckId').exists() || (root.child('stock_check').child(newData.child('stockCheckId').val()).child('status').val() == 'pending' && root.child('stock_check').child(newData.child('stockCheckId').val()).child('productId').val() == newData.child('productId').val() && (!data.exists() || (root.child('stock_check').child(newData.child('stockCheckId').val()).child('currentStock').val() == (data.child('stock').exists() ? data.child('stock').val() : data.val()) && root.child('stock_check').child(newData.child('stockCheckId').val()).child('currentStockUpdatedAt').val() == (data.child('updatedAt').exists() ? data.child('updatedAt').val() : '')))))"
+      }
+    },
+
+    "stock_check_drafts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true)"
+      }
+    },
+
+    "stock_check": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com'",
+      "$recordId": {
+        ".write": "auth != null && ((auth.token.email_verified == true && auth.token.email == 'johnjoyraj@gmail.com' && ((!data.exists() && newData.child('status').val() == 'pending') || (data.exists() && data.child('status').val() == 'pending' && (newData.child('status').val() == 'approved' || newData.child('status').val() == 'rejected')))) || (auth.token.email_verified == true && root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true && !data.exists() && newData.child('submittedByUid').val() == auth.uid && newData.child('status').val() == 'pending' && (newData.child('actualMrp').val() == newData.child('currentMrp').val() || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('canEditMrp').val() == true)) || (auth.token.email_verified == true && root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true && data.exists() && data.child('submittedByUid').val() == auth.uid && newData.child('submittedByUid').val() == data.child('submittedByUid').val() && data.child('status').val() == 'pending' && newData.child('status').val() == 'pending' && (newData.child('actualMrp').val() == newData.child('currentMrp').val() || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('canEditMrp').val() == true)))",
+        ".validate": "newData.hasChildren(['productId','productName','currentStock','currentStockUpdatedAt','actualStock','currentMrp','actualMrp','status','submittedByUid','timestamp']) && newData.child('productId').isString() && newData.child('productName').isString() && newData.child('currentStock').isNumber() && newData.child('currentStock').val() >= 0 && newData.child('currentStockUpdatedAt').isString() && newData.child('actualStock').isNumber() && newData.child('actualStock').val() >= 0 && newData.child('currentMrp').isNumber() && newData.child('currentMrp').val() >= 0 && newData.child('actualMrp').isNumber() && newData.child('actualMrp').val() >= 0 && newData.child('status').isString() && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'approved' || newData.child('status').val() == 'rejected') && newData.child('submittedByUid').isString() && newData.child('timestamp').isString() && (newData.child('status').val() != 'approved' || (newData.child('approvedAt').isString() && newData.child('approvedBy').isString() && newData.child('stockMovementId').isString())) && (newData.child('status').val() != 'rejected' || (newData.child('rejectedAt').isString() && newData.child('rejectedBy').isString()))"
+      }
     },
 
     "parties": {
