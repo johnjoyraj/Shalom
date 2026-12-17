@@ -30,6 +30,31 @@
     DELETED_PRODUCTS: "shalom_deleted_products_v1"
   };
 
+  const CATALOG_RESET_EPOCH = "2026-12-17-prod-reset-v1";
+  (function applyProductionResetEpochOnce() {
+    try {
+      if (localStorage.getItem("shalom_catalog_epoch_v1") === CATALOG_RESET_EPOCH) return;
+      [
+        KEYS.STOCK,
+        KEYS.BILLS,
+        KEYS.EXPENSES,
+        KEYS.ORDERS,
+        KEYS.PURCHASES,
+        KEYS.PAYMENTS,
+        KEYS.STOCK_MOVEMENTS,
+        KEYS.COST_OVERRIDES,
+        KEYS.OPENING_BALANCES,
+        KEYS.CASH_TRANSFERS,
+        KEYS.CASH_DIFFERENCES,
+        KEYS.CUSTOM_PRODUCTS,
+        KEYS.PRODUCT_EDITS,
+        KEYS.DELETED_PRODUCTS,
+        "shalom_mrp_overrides_v1"
+      ].forEach(k => localStorage.removeItem(k));
+      localStorage.setItem("shalom_catalog_epoch_v1", CATALOG_RESET_EPOCH);
+    } catch (e) {}
+  })();
+
   function safeReadJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
