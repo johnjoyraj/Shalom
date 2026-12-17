@@ -2681,6 +2681,69 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
+  async function sendBridgeEmailFromDashboard(to, subject, htmlBody, idempotencyKey) {
+    const cfgSnap = await firebase.database().ref("system_config/gmail_bridge").once("value");
+    const cfg = cfgSnap.val() || {};
+    const bridgeUrl = String(cfg.url || "").trim();
+    const bridgeSecret = String(cfg.secret || "").trim();
+    if (!bridgeUrl || !bridgeSecret) {
+      return { ok: false, error: "Gmail Bridge not configured in /system_config/gmail_bridge (or run via GitHub Actions Secrets)." };
+    }
+    let lastErr = "Bridge request failed";
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(bridgeUrl, {
+          method: "POST",
+          redirect: "follow",
+          body: JSON.stringify({ action: "send", secret: bridgeSecret, to, subject, html: htmlBody, idempotencyKey })
+        });
+        const text = await res.text();
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.ok) return { ...parsed, attempts: attempt };
+        lastErr = (parsed && parsed.error) || `HTTP ${res.status}`;
+      } catch (e) {
+        lastErr = e.message || "Network/CORS error";
+      }
+      if (attempt < 3) await new Promise(r => setTimeout(r, 1500 * attempt));
+    }
+    return { ok: false, error: lastErr };
+  }
+
+  async function saveGmailBridgeConfig() {
+    try {
+      assertStockCheckAdmin();
+      const urlEl = document.getElementById("gmailBridgeUrlInput");
+      const secEl = document.getElementById("gmailBridgeSecretInput");
+      const url = String(urlEl?.value || "").trim();
+      const secret = String(secEl?.value || "").trim();
+      if (!url || !secret) throw new Error("Enter both Gmail Bridge URL and Secret.");
+      await firebase.database().ref("system_config/gmail_bridge").set({ url, secret, updatedAt: new Date().toISOString() });
+      if (secEl) secEl.value = "";
+      alert("Gmail Bridge configuration saved securely (admin-only).");
+      await loadCloudBackupHistory();
+    } catch (e) {
+      alert(`Could not save Gmail Bridge config: ${e.message}`);
+    }
+  }
+
+  async function sendTestBackupEmail() {
+    try {
+      assertStockCheckAdmin();
+      const adminEmail = firebase.auth().currentUser.email || "johnjoyraj@gmail.com";
+      const stamp = formatIstBackupStamp();
+      const html = `<div style="font-family:Arial,sans-serif;max-width:580px;padding:18px;border:1px solid #cbd5e1;border-radius:8px;">
+        <h2 style="color:#0c3c2e;margin:0 0 8px;">Shalom Connect — Backup Email Test</h2>
+        <p>This is a live test email from the Shalom Store Admin Backup Center via the Marriage Connect Gmail Bridge.</p>
+        <p><b>Date &amp; Time:</b> ${esc(stamp.display)}<br><b>Verification Status:</b> TEST PASSED<br><b>Download Center:</b> <a href="https://store.shalomconnect.in/dashboard.html">Admin Dashboard</a></p>
+      </div>`;
+      const res = await sendBridgeEmailFromDashboard(adminEmail, `Shalom Connect Backup Test Email — ${stamp.display}`, html, `shalom-store-dash-test-${stamp.idStamp}`);
+      if (!res.ok) throw new Error(res.error);
+      alert(`Test email delivered to ${adminEmail}${res.deduplicated ? " (deduplicated)" : ""}.`);
+    } catch (e) {
+      alert(`Test email failed: ${e.message}`);
+    }
+  }
+
   async function runManualCloudBackup() {
     try {
       assertStockCheckAdmin();
@@ -2729,11 +2792,22 @@
         createdAt: manifest.utcTimestamp,
         istTimestamp: stamp.display,
         status: "success",
+        verificationStatus: "verified",
         sizeBytes: zipBlob.size,
         counts,
         createdBy: firebase.auth().currentUser.email,
+        downloadUrl: "https://store.shalomconnect.in/dashboard.html",
         payloadJson
       };
+      const emailHtml = `<div style="font-family:Arial,sans-serif;max-width:580px;padding:18px;border:1px solid #cbd5e1;border-radius:8px;">
+        <h2 style="color:#0c3c2e;margin:0 0 8px;">Shalom Connect — Manual Backup Verified</h2>
+        <p><b>Date &amp; Time:</b> ${esc(stamp.display)}<br><b>File:</b> ${esc(filename)}<br><b>Size:</b> ${(zipBlob.size / 1024).toFixed(1)} KB<br><b>Verification:</b> VERIFIED<br><b>Download:</b> <a href="https://store.shalomconnect.in/dashboard.html">Admin Backup Center</a></p>
+      </div>`;
+      const emailRes = await sendBridgeEmailFromDashboard(firebase.auth().currentUser.email, `Shalom Connect Backup Verified — ${filename}`, emailHtml, `shalom-store-backup-${backupId}`);
+      record.emailSent = Boolean(emailRes.ok);
+      record.emailStatus = emailRes.deduplicated ? "deduplicated" : (emailRes.ok ? "sent" : "not_configured");
+      record.emailSentAt = emailRes.ok ? new Date().toISOString() : "";
+      record.emailNote = emailRes.ok ? "Delivered via Gmail Bridge" : (emailRes.error || "");
       await db.ref(`system_backups/${backupId}`).set(record);
 
       // Enforce 12-backup retention after new backup succeeds
@@ -2887,30 +2961,34 @@
         .map(([id, b]) => ({ id, ...b }))
         .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
       const latest = list[0];
+      const latestEmail = list.find(b => b.emailSentAt) || latest;
       host.innerHTML = `
         <div class="erp-kpi-strip" style="margin-bottom:14px;">
           <div class="erp-stat-pill"><span>Weekly Schedule</span><strong>Every Sunday 11:00 PM IST</strong></div>
-          <div class="erp-stat-pill"><span>Latest Backup Date</span><strong>${esc(latest ? latest.istTimestamp : "None yet")}</strong></div>
-          <div class="erp-stat-pill"><span>Latest Status</span><strong style="color:${latest?.status === "success" ? "#34d399" : "#fbbf24"};">${esc(latest ? String(latest.status).toUpperCase() : "PENDING")}</strong></div>
+          <div class="erp-stat-pill"><span>Last Successful Backup</span><strong>${esc(latest ? latest.istTimestamp : "None yet")}</strong></div>
+          <div class="erp-stat-pill"><span>Verification Status</span><strong style="color:${latest?.verificationStatus === "verified" || latest?.status === "success" ? "#34d399" : "#fbbf24"};">${esc(latest ? String(latest.verificationStatus || latest.status || "VERIFIED").toUpperCase() : "PENDING")}</strong></div>
+          <div class="erp-stat-pill"><span>Last Email Notification</span><strong>${esc(latestEmail?.emailSentAt ? latestEmail.emailSentAt.slice(0, 19).replace("T", " ") + " UTC" : "Not sent yet")}</strong></div>
+          <div class="erp-stat-pill"><span>Email Delivery Status</span><strong style="color:${latestEmail?.emailSent ? "#34d399" : "#fbbf24"};">${esc(latestEmail?.emailStatus ? String(latestEmail.emailStatus).toUpperCase() : (latestEmail?.emailSent ? "SENT" : "BRIDGE NOT CONFIGURED"))}</strong></div>
           <div class="erp-stat-pill"><span>Latest File Size</span><strong>${latest ? (Number(latest.sizeBytes || 0) / 1024).toFixed(1) + " KB" : "—"}</strong></div>
           <div class="erp-stat-pill"><span>Retention</span><strong>${list.length} / 12 Backups</strong></div>
         </div>
         <div style="overflow-x:auto;">
           <table class="erp-table">
-            <thead><tr><th>Backup File</th><th>Date &amp; Time (IST)</th><th>Size</th><th>Status</th><th>Contents</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Backup File</th><th>Date &amp; Time (IST)</th><th>Size</th><th>Verification</th><th>Email</th><th>Contents</th><th>Actions</th></tr></thead>
             <tbody>
               ${list.length ? list.map(b => `
                 <tr>
                   <td style="font-family:var(--font-mono);font-size:0.78rem;">${esc(b.filename || b.id)}</td>
                   <td style="font-size:0.8rem;">${esc(b.istTimestamp || b.createdAt || "")}</td>
                   <td>${(Number(b.sizeBytes || 0) / 1024).toFixed(1)} KB</td>
-                  <td><span style="color:${b.status === "success" ? "#34d399" : "#f87171"};font-weight:800;">${esc(String(b.status || "").toUpperCase())}</span></td>
+                  <td><span style="color:${b.status === "success" ? "#34d399" : "#f87171"};font-weight:800;">${esc(String(b.verificationStatus || b.status || "").toUpperCase())}</span></td>
+                  <td style="font-size:0.75rem;color:${b.emailSent ? "#34d399" : "#fbbf24"};">${esc(b.emailStatus ? String(b.emailStatus).toUpperCase() : (b.emailSent ? "SENT" : "SKIPPED"))}</td>
                   <td style="font-size:0.76rem;color:#cbd5e1;">Products: ${b.counts?.products ?? "—"} · Stock: ${b.counts?.stockRecords ?? "—"} · Bills: ${b.counts?.bills ?? 0}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button type="button" class="hero-btn" style="padding:4px 9px;font-size:0.75rem;" onclick="ShalomAdminERP.downloadStoredBackup('${esc(b.id)}')">⬇️ Download</button>
                     ${b.payloadJson ? `<button type="button" class="hero-btn" style="padding:4px 9px;font-size:0.75rem;color:#fde68a;" onclick="ShalomAdminERP.reviewBackupRestore('${esc(b.id)}')">♻️ Restore</button>` : ""}
                   </td>
-                </tr>`).join("") : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:14px;">No cloud backups recorded yet. Click "Manual Backup Now" above.</td></tr>'}
+                </tr>`).join("") : '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:14px;">No cloud backups recorded yet. Click "Manual Backup Now" above.</td></tr>'}
             </tbody>
           </table>
         </div>`;
@@ -2929,9 +3007,18 @@
             <h3 class="erp-card-title" style="margin:0;">🛡️ Automated Weekly Backup &amp; Restore Center</h3>
             <div style="font-size:0.8rem;color:#94a3b8;">Scheduled every Sunday 11:00 PM IST (Asia/Kolkata) • 12-week retention • Admin-only access</div>
           </div>
-          <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.runManualCloudBackup()">⚡ Manual Backup Now (ZIP)</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="hero-btn" onclick="ShalomAdminERP.sendTestBackupEmail()">📧 Send Test Email</button>
+            <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.runManualCloudBackup()">⚡ Manual Backup Now (ZIP)</button>
+          </div>
         </div>
         <div id="cloudBackupStatusHost"><div style="color:#94a3b8;padding:10px;">Loading backup history...</div></div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:0.8rem;color:#cbd5e1;">Gmail Bridge (Admin-only):</span>
+          <input id="gmailBridgeUrlInput" type="url" class="erp-input" style="max-width:260px;padding:4px 8px;font-size:0.78rem;" placeholder="GMAIL_BRIDGE_URL">
+          <input id="gmailBridgeSecretInput" type="password" class="erp-input" style="max-width:180px;padding:4px 8px;font-size:0.78rem;" placeholder="GMAIL_BRIDGE_SECRET">
+          <button type="button" class="hero-btn" style="padding:5px 10px;font-size:0.76rem;" onclick="ShalomAdminERP.saveGmailBridgeConfig()">Save Bridge</button>
+        </div>
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <label style="font-size:0.82rem;color:#cbd5e1;">Restore from Backup File (<code>database_backup.json</code> / <code>.zip</code>):</label>
           <input type="file" accept=".json,.zip" class="erp-input" style="max-width:300px;padding:4px 8px;font-size:0.78rem;" onchange="ShalomAdminERP.handleBackupFileUpload(this)">
@@ -3084,6 +3171,8 @@
     adminEditAttendancePrompt,
     adminAddAttendanceFromForm,
     runManualCloudBackup,
+    sendTestBackupEmail,
+    saveGmailBridgeConfig,
     downloadStoredBackup,
     reviewBackupRestore,
     handleBackupFileUpload,

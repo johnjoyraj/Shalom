@@ -5,6 +5,16 @@ on:
     # Every Sunday at 11:00 PM IST (Asia/Kolkata = UTC+05:30 => 17:30 UTC)
     - cron: '30 17 * * 0'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode (scheduled_run, test_email, or health)'
+        required: false
+        default: 'scheduled_run'
+        type: choice
+        options:
+          - scheduled_run
+          - test_email
+          - health
 
 permissions:
   contents: read
@@ -24,19 +34,26 @@ jobs:
       - name: Install google-auth
         run: pip install --quiet google-auth
 
-      - name: Run Weekly Backup & Email Notification
+      - name: Run Weekly Backup & Gmail Bridge Notification
         env:
           FIREBASE_PROJECT_ID: adonaibroadcast-11095
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          GMAIL_BRIDGE_URL: ${{ secrets.GMAIL_BRIDGE_URL }}
+          GMAIL_BRIDGE_SECRET: ${{ secrets.GMAIL_BRIDGE_SECRET }}
           BACKUP_NOTIFY_EMAIL: ${{ secrets.BACKUP_NOTIFY_EMAIL }}
-        run: python backup_manager.py
+          BACKUP_DOWNLOAD_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          MODE="${{ github.event.inputs.mode || 'scheduled_run' }}"
+          if [ "$MODE" = "test_email" ]; then
+            python backup_manager.py --test-email
+          elif [ "$MODE" = "health" ]; then
+            python backup_manager.py --health
+          else
+            python backup_manager.py
+          fi
 
       - name: Upload Private Backup Artifact (12-Week / 90-Day Retention)
-        if: always()
+        if: always() && (github.event.inputs.mode == 'scheduled_run' || github.event_name == 'schedule')
         uses: actions/upload-artifact@v4
         with:
           name: shalom-weekly-backup-${{ github.run_id }}
