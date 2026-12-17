@@ -2548,6 +2548,45 @@
   </div>
 
 
+  <!-- Secure Gmail Bridge Configuration Modal (Admin-Only) -->
+  <div class="modal-overlay" id="gmailBridgeModal">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header">
+        <h4 class="modal-title">🔐 Gmail Bridge Configuration</h4>
+        <button type="button" class="modal-close-btn" onclick="ShalomAdminERP.closeGmailBridgeModal()">&times;</button>
+      </div>
+      <div id="gmailBridgeStatusBox" style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.25);font-size:0.8rem;color:#cbd5e1;">
+        Loading configuration status...
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label for="gmailBridgeUrlInput" style="display:block;font-size:0.8rem;font-weight:700;color:#e2e8f0;margin-bottom:4px;">1. Gmail Bridge Web App URL (Google Apps Script <code>/exec</code>)</label>
+          <input id="gmailBridgeUrlInput" type="url" class="erp-input" style="width:100%;" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+          <div style="font-size:0.74rem;color:#94a3b8;margin-top:3px;">Must be a deployed Google Apps Script Web App URL ending in <code>/exec</code>.</div>
+        </div>
+        <div>
+          <label for="gmailBridgeSecretInput" style="display:block;font-size:0.8rem;font-weight:700;color:#e2e8f0;margin-bottom:4px;">2. Gmail Bridge Secret</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="gmailBridgeSecretInput" type="password" class="erp-input" style="flex:1;" placeholder="Paste GMAIL_BRIDGE_SECRET" autocomplete="new-password" spellcheck="false">
+            <button type="button" id="gmailBridgeToggleSecretBtn" class="hero-btn" style="padding:7px 12px;font-size:0.78rem;white-space:nowrap;" onclick="ShalomAdminERP.toggleGmailBridgeSecretVisibility()">👁️ Show</button>
+          </div>
+          <div id="gmailBridgeSecretHint" style="font-size:0.74rem;color:#94a3b8;margin-top:3px;">Stored only in admin-protected Firebase RTDB (<code>/system_config/gmail_bridge</code>). Never stored in browser storage.</div>
+        </div>
+      </div>
+      <div id="gmailBridgeActionMsg" role="status" style="margin-top:12px;font-size:0.82rem;min-height:20px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:14px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="hero-btn" onclick="ShalomAdminERP.testGmailBridgeConnection()">🔌 Test Connection</button>
+          <button type="button" class="hero-btn" onclick="ShalomAdminERP.sendTestBackupEmail()">📧 Send Test Email</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="hero-btn" onclick="ShalomAdminERP.closeGmailBridgeModal()">Close</button>
+          <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.saveGmailBridgeConfig()">💾 Save Configuration</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase SDK (v9 Compat) & 3-Tier Google Auth -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -2562,7 +2601,7 @@
   <script src="js/products.js"></script>
   <script src="js/erp-core.js?v=20261217"></script>
   <script src="js/admin-cost-data.js"></script>
-  <script src="js/admin-erp.js?v=20261217d"></script>
+  <script src="js/admin-erp.js?v=20261218"></script>
   <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202hi"></script>
   <script src="js/ops-dashboard-ui.js?v=20261202hi"></script>

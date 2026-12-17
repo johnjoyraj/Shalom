@@ -2681,66 +2681,271 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  async function sendBridgeEmailFromDashboard(to, subject, htmlBody, idempotencyKey) {
-    const cfgSnap = await firebase.database().ref("system_config/gmail_bridge").once("value");
-    const cfg = cfgSnap.val() || {};
-    const bridgeUrl = String(cfg.url || "").trim();
-    const bridgeSecret = String(cfg.secret || "").trim();
-    if (!bridgeUrl || !bridgeSecret) {
-      return { ok: false, error: "Gmail Bridge not configured in /system_config/gmail_bridge (or run via GitHub Actions Secrets)." };
+  function validateAppsScriptWebAppUrl(rawUrl) {
+    const val = String(rawUrl || "").trim();
+    if (!val) return { valid: false, error: "Gmail Bridge Web App URL is required." };
+    let parsed;
+    try {
+      parsed = new URL(val);
+    } catch (e) {
+      return { valid: false, error: "Invalid URL format. Paste the full https://script.google.com/macros/s/.../exec URL." };
     }
+    if (parsed.protocol !== "https:") {
+      return { valid: false, error: "Gmail Bridge URL must use HTTPS." };
+    }
+    if (parsed.hostname !== "script.google.com") {
+      return { valid: false, error: "URL must be a Google Apps Script deployment on script.google.com." };
+    }
+    if (!/^\/macros\/s\/[A-Za-z0-9_-]{10,}\/exec$/.test(parsed.pathname)) {
+      if (parsed.pathname.endsWith("/dev")) {
+        return { valid: false, error: "Test (/dev) URL detected. Deploy the Apps Script as a Web App and paste the /exec URL." };
+      }
+      return { valid: false, error: "URL must be a deployed Google Apps Script Web App URL (/macros/s/<id>/exec)." };
+    }
+    return { valid: true, url: val };
+  }
+
+  function maskBridgeUrl(url) {
+    if (!url) return "Not set";
+    try {
+      const u = new URL(url);
+      const parts = u.pathname.split("/").filter(Boolean);
+      const id = parts[2] || "";
+      const maskedId = id.length > 10 ? `${id.slice(0, 6)}...${id.slice(-4)}` : "***";
+      return `${u.origin}/macros/s/${maskedId}/exec`;
+    } catch (e) {
+      return "Configured (masked)";
+    }
+  }
+
+  function formatIstOptional(iso) {
+    if (!iso) return "Never";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return formatIstBackupStamp(d).display;
+  }
+
+  function setGmailBridgeModalMsg(html, isError = false) {
+    const el = document.getElementById("gmailBridgeActionMsg");
+    if (!el) return;
+    el.innerHTML = html ? `<span style="color:${isError ? "#fca5a5" : "#6ee7b7"};">${html}</span>` : "";
+  }
+
+  async function refreshGmailBridgeModalStatus() {
+    const box = document.getElementById("gmailBridgeStatusBox");
+    const urlEl = document.getElementById("gmailBridgeUrlInput");
+    const secEl = document.getElementById("gmailBridgeSecretInput");
+    const hintEl = document.getElementById("gmailBridgeSecretHint");
+    if (!box) return;
+    try {
+      assertStockCheckAdmin();
+      const snap = await firebase.database().ref("system_config/gmail_bridge").once("value");
+      const cfg = snap.val() || {};
+      const configured = Boolean(cfg.url && cfg.secret);
+      if (urlEl && !urlEl.value && cfg.url) urlEl.value = cfg.url;
+      if (secEl) {
+        secEl.value = "";
+        secEl.type = "password";
+        secEl.placeholder = configured ? "•••••••••••• (saved — paste new secret to replace)" : "Paste GMAIL_BRIDGE_SECRET";
+      }
+      const toggleBtn = document.getElementById("gmailBridgeToggleSecretBtn");
+      if (toggleBtn) toggleBtn.textContent = "👁️ Show";
+      if (hintEl) {
+        hintEl.innerHTML = configured
+          ? "Existing secret is masked and protected in <code>/system_config/gmail_bridge</code>. Leave blank to keep current secret or paste a new one to replace."
+          : "Stored only in admin-protected Firebase RTDB (<code>/system_config/gmail_bridge</code>). Never stored in browser storage.";
+      }
+      box.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;">
+          <div>Status: <strong style="color:${configured ? "#34d399" : "#fbbf24"};">${configured ? "CONFIGURED" : "NOT CONFIGURED"}</strong></div>
+          <div>Web App: <strong style="font-family:var(--font-mono);font-size:0.75rem;">${esc(maskBridgeUrl(cfg.url))}</strong></div>
+          <div>Last Connection: <strong>${esc(formatIstOptional(cfg.lastConnectionAt))}</strong></div>
+          <div>Last Email Delivery: <strong>${esc(formatIstOptional(cfg.lastEmailDeliveryAt))}</strong></div>
+        </div>`;
+    } catch (e) {
+      box.innerHTML = `<span style="color:#fca5a5;">Admin Google Sign-In required: ${esc(e.message || "")}</span>`;
+    }
+  }
+
+  async function openGmailBridgeModal() {
+    const modal = document.getElementById("gmailBridgeModal");
+    if (!modal) return;
+    setGmailBridgeModalMsg("");
+    const urlEl = document.getElementById("gmailBridgeUrlInput");
+    if (urlEl) urlEl.value = "";
+    modal.classList.add("open");
+    await refreshGmailBridgeModalStatus();
+  }
+
+  function closeGmailBridgeModal() {
+    const secEl = document.getElementById("gmailBridgeSecretInput");
+    if (secEl) { secEl.value = ""; secEl.type = "password"; }
+    document.getElementById("gmailBridgeModal")?.classList.remove("open");
+  }
+
+  function toggleGmailBridgeSecretVisibility() {
+    const secEl = document.getElementById("gmailBridgeSecretInput");
+    const btn = document.getElementById("gmailBridgeToggleSecretBtn");
+    if (!secEl) return;
+    const show = secEl.type === "password";
+    secEl.type = show ? "text" : "password";
+    if (btn) btn.textContent = show ? "🙈 Hide" : "👁️ Show";
+  }
+
+  async function resolveActiveBridgeCredentialsFromModalOrDb() {
+    const snap = await firebase.database().ref("system_config/gmail_bridge").once("value");
+    const cfg = snap.val() || {};
+    const urlInput = String(document.getElementById("gmailBridgeUrlInput")?.value || "").trim();
+    const secInput = String(document.getElementById("gmailBridgeSecretInput")?.value || "").trim();
+    const bridgeUrl = urlInput || String(cfg.url || "").trim();
+    const bridgeSecret = secInput || String(cfg.secret || "").trim();
+    return { bridgeUrl, bridgeSecret, cfg };
+  }
+
+  async function postGmailBridgeAction(bridgeUrl, bridgeSecret, payload) {
     let lastErr = "Bridge request failed";
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const res = await fetch(bridgeUrl, {
           method: "POST",
           redirect: "follow",
-          body: JSON.stringify({ action: "send", secret: bridgeSecret, to, subject, html: htmlBody, idempotencyKey })
+          body: JSON.stringify({ ...payload, secret: bridgeSecret })
         });
         const text = await res.text();
-        const parsed = JSON.parse(text);
-        if (parsed && parsed.ok) return { ...parsed, attempts: attempt };
-        lastErr = (parsed && parsed.error) || `HTTP ${res.status}`;
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch (e) {}
+        if (!parsed) {
+          lastErr = `Bridge returned non-JSON (HTTP ${res.status}). Verify the deployed Apps Script /exec URL and "Anyone" web app access.`;
+        } else if (parsed.ok) {
+          return { ...parsed, attempts: attempt };
+        } else {
+          lastErr = parsed.error || `Bridge error (HTTP ${res.status})`;
+          if (/unauthorized/i.test(lastErr)) break;
+        }
       } catch (e) {
-        lastErr = e.message || "Network/CORS error";
+        lastErr = `Network/CORS error reaching Gmail Bridge: ${e.message || "Failed to fetch"}`;
       }
-      if (attempt < 3) await new Promise(r => setTimeout(r, 1500 * attempt));
+      if (attempt < 3) await new Promise(r => setTimeout(r, 1200 * attempt));
     }
     return { ok: false, error: lastErr };
+  }
+
+  async function sendBridgeEmailFromDashboard(to, subject, htmlBody, idempotencyKey) {
+    const snap = await firebase.database().ref("system_config/gmail_bridge").once("value");
+    const cfg = snap.val() || {};
+    const bridgeUrl = String(cfg.url || "").trim();
+    const bridgeSecret = String(cfg.secret || "").trim();
+    if (!bridgeUrl || !bridgeSecret) {
+      return { ok: false, error: "Gmail Bridge not configured. Click 'Gmail Bridge Configuration' to set up URL & Secret." };
+    }
+    const res = await postGmailBridgeAction(bridgeUrl, bridgeSecret, { action: "send", to, subject, html: htmlBody, idempotencyKey });
+    if (res.ok) {
+      await firebase.database().ref("system_config/gmail_bridge").update({
+        lastEmailDeliveryAt: new Date().toISOString(),
+        lastConnectionAt: new Date().toISOString(),
+        ...(res.remainingQuota !== undefined ? { lastQuotaRemaining: Number(res.remainingQuota) } : {})
+      }).catch(() => {});
+    }
+    return res;
   }
 
   async function saveGmailBridgeConfig() {
     try {
       assertStockCheckAdmin();
+      setGmailBridgeModalMsg("Saving configuration...");
       const urlEl = document.getElementById("gmailBridgeUrlInput");
       const secEl = document.getElementById("gmailBridgeSecretInput");
-      const url = String(urlEl?.value || "").trim();
-      const secret = String(secEl?.value || "").trim();
-      if (!url || !secret) throw new Error("Enter both Gmail Bridge URL and Secret.");
-      await firebase.database().ref("system_config/gmail_bridge").set({ url, secret, updatedAt: new Date().toISOString() });
-      if (secEl) secEl.value = "";
-      alert("Gmail Bridge configuration saved securely (admin-only).");
+      const check = validateAppsScriptWebAppUrl(urlEl?.value);
+      if (!check.valid) throw new Error(check.error);
+
+      const snap = await firebase.database().ref("system_config/gmail_bridge").once("value");
+      const existing = snap.val() || {};
+      const newSecret = String(secEl?.value || "").trim();
+      const finalSecret = newSecret || String(existing.secret || "").trim();
+      if (!finalSecret) throw new Error("Gmail Bridge Secret is required.");
+
+      await firebase.database().ref("system_config/gmail_bridge").set({
+        ...existing,
+        url: check.url,
+        secret: finalSecret,
+        updatedAt: new Date().toISOString(),
+        updatedBy: firebase.auth().currentUser.email
+      });
+      if (secEl) { secEl.value = ""; secEl.type = "password"; }
+      setGmailBridgeModalMsg("✅ Configuration saved securely (secret masked).");
+      await refreshGmailBridgeModalStatus();
       await loadCloudBackupHistory();
     } catch (e) {
-      alert(`Could not save Gmail Bridge config: ${e.message}`);
+      setGmailBridgeModalMsg(`❌ ${esc(e.message || "Could not save configuration.")}`, true);
+    }
+  }
+
+  async function testGmailBridgeConnection() {
+    try {
+      assertStockCheckAdmin();
+      setGmailBridgeModalMsg("Testing Gmail Bridge connection...");
+      const { bridgeUrl, bridgeSecret } = await resolveActiveBridgeCredentialsFromModalOrDb();
+      const check = validateAppsScriptWebAppUrl(bridgeUrl);
+      if (!check.valid) throw new Error(check.error);
+      if (!bridgeSecret) throw new Error("Gmail Bridge Secret is required.");
+
+      const res = await postGmailBridgeAction(check.url, bridgeSecret, { action: "quota" });
+      if (!res.ok) throw new Error(res.error);
+
+      await firebase.database().ref("system_config/gmail_bridge").update({
+        lastConnectionAt: new Date().toISOString(),
+        lastQuotaRemaining: Number(res.remainingQuota ?? 0)
+      }).catch(() => {});
+      setGmailBridgeModalMsg(`✅ Connection verified! Sender: ${esc(res.sender || "Gmail Bridge")} · Remaining daily quota: ${Number(res.remainingQuota ?? 0)}`);
+      await refreshGmailBridgeModalStatus();
+      await loadCloudBackupHistory();
+    } catch (e) {
+      setGmailBridgeModalMsg(`❌ ${esc(e.message || "Connection test failed.")}`, true);
     }
   }
 
   async function sendTestBackupEmail() {
     try {
       assertStockCheckAdmin();
+      setGmailBridgeModalMsg("Sending test email via Gmail Bridge...");
       const adminEmail = firebase.auth().currentUser.email || "johnjoyraj@gmail.com";
+      const { bridgeUrl, bridgeSecret } = await resolveActiveBridgeCredentialsFromModalOrDb();
+      const check = validateAppsScriptWebAppUrl(bridgeUrl);
+      if (!check.valid) throw new Error(check.error);
+      if (!bridgeSecret) throw new Error("Gmail Bridge Secret is required.");
+
       const stamp = formatIstBackupStamp();
       const html = `<div style="font-family:Arial,sans-serif;max-width:580px;padding:18px;border:1px solid #cbd5e1;border-radius:8px;">
         <h2 style="color:#0c3c2e;margin:0 0 8px;">Shalom Connect — Backup Email Test</h2>
         <p>This is a live test email from the Shalom Store Admin Backup Center via the Marriage Connect Gmail Bridge.</p>
         <p><b>Date &amp; Time:</b> ${esc(stamp.display)}<br><b>Verification Status:</b> TEST PASSED<br><b>Download Center:</b> <a href="https://store.shalomconnect.in/dashboard.html">Admin Dashboard</a></p>
       </div>`;
-      const res = await sendBridgeEmailFromDashboard(adminEmail, `Shalom Connect Backup Test Email — ${stamp.display}`, html, `shalom-store-dash-test-${stamp.idStamp}`);
+      const res = await postGmailBridgeAction(check.url, bridgeSecret, {
+        action: "send",
+        to: adminEmail,
+        subject: `Shalom Connect Backup Test Email — ${stamp.display}`,
+        html,
+        idempotencyKey: `shalom-store-dash-test-${stamp.idStamp}`
+      });
       if (!res.ok) throw new Error(res.error);
-      alert(`Test email delivered to ${adminEmail}${res.deduplicated ? " (deduplicated)" : ""}.`);
+
+      await firebase.database().ref("system_config/gmail_bridge").update({
+        lastEmailDeliveryAt: new Date().toISOString(),
+        lastConnectionAt: new Date().toISOString(),
+        ...(res.remainingQuota !== undefined ? { lastQuotaRemaining: Number(res.remainingQuota) } : {})
+      }).catch(() => {});
+      const msg = `✅ Test email delivered to ${esc(adminEmail)}${res.deduplicated ? " (deduplicated)" : ""}.`;
+      setGmailBridgeModalMsg(msg);
+      await refreshGmailBridgeModalStatus();
+      await loadCloudBackupHistory();
+      if (!document.getElementById("gmailBridgeModal")?.classList.contains("open")) {
+        alert(`Test email delivered to ${adminEmail}.`);
+      }
     } catch (e) {
-      alert(`Test email failed: ${e.message}`);
+      setGmailBridgeModalMsg(`❌ ${esc(e.message || "Test email failed.")}`, true);
+      if (!document.getElementById("gmailBridgeModal")?.classList.contains("open")) {
+        alert(`Test email failed: ${e.message}`);
+      }
     }
   }
 
@@ -2956,19 +3161,26 @@
     if (!host) return;
     try {
       assertStockCheckAdmin();
-      const snap = await firebase.database().ref("system_backups").once("value");
+      const [snap, cfgSnap] = await Promise.all([
+        firebase.database().ref("system_backups").once("value"),
+        firebase.database().ref("system_config/gmail_bridge").once("value")
+      ]);
+      const bridgeCfg = cfgSnap.val() || {};
+      const bridgeConfigured = Boolean(bridgeCfg.url && bridgeCfg.secret);
       const list = Object.entries(snap.val() || {})
         .map(([id, b]) => ({ id, ...b }))
         .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
       const latest = list[0];
       const latestEmail = list.find(b => b.emailSentAt) || latest;
+      const lastEmailIso = bridgeCfg.lastEmailDeliveryAt || latestEmail?.emailSentAt || "";
       host.innerHTML = `
         <div class="erp-kpi-strip" style="margin-bottom:14px;">
           <div class="erp-stat-pill"><span>Weekly Schedule</span><strong>Every Sunday 11:00 PM IST</strong></div>
           <div class="erp-stat-pill"><span>Last Successful Backup</span><strong>${esc(latest ? latest.istTimestamp : "None yet")}</strong></div>
           <div class="erp-stat-pill"><span>Verification Status</span><strong style="color:${latest?.verificationStatus === "verified" || latest?.status === "success" ? "#34d399" : "#fbbf24"};">${esc(latest ? String(latest.verificationStatus || latest.status || "VERIFIED").toUpperCase() : "PENDING")}</strong></div>
-          <div class="erp-stat-pill"><span>Last Email Notification</span><strong>${esc(latestEmail?.emailSentAt ? latestEmail.emailSentAt.slice(0, 19).replace("T", " ") + " UTC" : "Not sent yet")}</strong></div>
-          <div class="erp-stat-pill"><span>Email Delivery Status</span><strong style="color:${latestEmail?.emailSent ? "#34d399" : "#fbbf24"};">${esc(latestEmail?.emailStatus ? String(latestEmail.emailStatus).toUpperCase() : (latestEmail?.emailSent ? "SENT" : "BRIDGE NOT CONFIGURED"))}</strong></div>
+          <div class="erp-stat-pill"><span>Gmail Bridge</span><strong style="color:${bridgeConfigured ? "#34d399" : "#fbbf24"};">${bridgeConfigured ? "CONFIGURED" : "NOT CONFIGURED"}</strong></div>
+          <div class="erp-stat-pill"><span>Last Connection</span><strong>${esc(formatIstOptional(bridgeCfg.lastConnectionAt))}</strong></div>
+          <div class="erp-stat-pill"><span>Last Email Delivery</span><strong>${esc(formatIstOptional(lastEmailIso))}</strong></div>
           <div class="erp-stat-pill"><span>Latest File Size</span><strong>${latest ? (Number(latest.sizeBytes || 0) / 1024).toFixed(1) + " KB" : "—"}</strong></div>
           <div class="erp-stat-pill"><span>Retention</span><strong>${list.length} / 12 Backups</strong></div>
         </div>
@@ -3008,17 +3220,12 @@
             <div style="font-size:0.8rem;color:#94a3b8;">Scheduled every Sunday 11:00 PM IST (Asia/Kolkata) • 12-week retention • Admin-only access</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="hero-btn" onclick="ShalomAdminERP.openGmailBridgeModal()">🔐 Gmail Bridge Configuration</button>
             <button type="button" class="hero-btn" onclick="ShalomAdminERP.sendTestBackupEmail()">📧 Send Test Email</button>
             <button type="button" class="hero-btn primary" onclick="ShalomAdminERP.runManualCloudBackup()">⚡ Manual Backup Now (ZIP)</button>
           </div>
         </div>
         <div id="cloudBackupStatusHost"><div style="color:#94a3b8;padding:10px;">Loading backup history...</div></div>
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:0.8rem;color:#cbd5e1;">Gmail Bridge (Admin-only):</span>
-          <input id="gmailBridgeUrlInput" type="url" class="erp-input" style="max-width:260px;padding:4px 8px;font-size:0.78rem;" placeholder="GMAIL_BRIDGE_URL">
-          <input id="gmailBridgeSecretInput" type="password" class="erp-input" style="max-width:180px;padding:4px 8px;font-size:0.78rem;" placeholder="GMAIL_BRIDGE_SECRET">
-          <button type="button" class="hero-btn" style="padding:5px 10px;font-size:0.76rem;" onclick="ShalomAdminERP.saveGmailBridgeConfig()">Save Bridge</button>
-        </div>
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <label style="font-size:0.82rem;color:#cbd5e1;">Restore from Backup File (<code>database_backup.json</code> / <code>.zip</code>):</label>
           <input type="file" accept=".json,.zip" class="erp-input" style="max-width:300px;padding:4px 8px;font-size:0.78rem;" onchange="ShalomAdminERP.handleBackupFileUpload(this)">
@@ -3171,6 +3378,10 @@
     adminEditAttendancePrompt,
     adminAddAttendanceFromForm,
     runManualCloudBackup,
+    openGmailBridgeModal,
+    closeGmailBridgeModal,
+    toggleGmailBridgeSecretVisibility,
+    testGmailBridgeConnection,
     sendTestBackupEmail,
     saveGmailBridgeConfig,
     downloadStoredBackup,
