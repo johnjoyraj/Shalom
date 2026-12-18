@@ -162,7 +162,14 @@ class ShalomCloudSyncService {
 
     // Layer 2: Direct Google Firebase REST API
     try {
-      const resp = await fetch(`https://adonaibroadcast-11095.firebaseio.com/orders/${cleanId}.json`, {
+      let authQuery = '';
+      if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        try {
+          const idToken = await firebase.auth().currentUser.getIdToken();
+          if (idToken) authQuery = `?auth=${encodeURIComponent(idToken)}`;
+        } catch (tokenErr) {}
+      }
+      const resp = await fetch(`https://adonaibroadcast-11095.firebaseio.com/orders/${encodeURIComponent(cleanId)}.json${authQuery}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(sanitizedOrder)
@@ -172,6 +179,7 @@ class ShalomCloudSyncService {
         console.log(`[CloudSync REST] Order #${cleanId} synced to Google Cloud!`);
         return true;
       }
+      console.warn(`[CloudSync REST] Order #${cleanId} rejected with HTTP ${resp.status}`);
     } catch (restErr) {
       console.warn('[CloudSync REST] Error pushing order:', restErr);
     }

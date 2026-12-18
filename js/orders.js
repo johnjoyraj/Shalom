@@ -118,6 +118,15 @@ class ShalomOrderQueue {
    */
   submitCustomerOrder(orderPayload) {
     const orders = this.getOrders();
+    const cleanId = String(orderPayload && orderPayload.orderId ? orderPayload.orderId : '').trim();
+    const existing = cleanId ? orders.find(o => String(o.orderId).trim() === cleanId) : null;
+    if (existing) {
+      if (typeof ShalomCloudSync !== 'undefined' && ShalomCloudSync.isReady()) {
+        ShalomCloudSync.pushCustomerOrder(existing);
+      }
+      return existing;
+    }
+
     const newOrder = {
       ...orderPayload,
       status: 'PENDING', // PENDING -> CONFIRMED -> REJECTED
@@ -130,11 +139,41 @@ class ShalomOrderQueue {
     this.saveOrders(orders);
 
     // Sync to Cloud
-    if (typeof ShalomCloudSync !== 'undefined' && ShalomCloudSync.isReady()) {
+    if (typeof ShalomCloudSync !== 'undefined') {
       ShalomCloudSync.pushCustomerOrder(newOrder);
     }
 
     return newOrder;
+  }
+
+  async submitCustomerOrderAsync(orderPayload) {
+    const orders = this.getOrders();
+    const cleanId = String(orderPayload && orderPayload.orderId ? orderPayload.orderId : '').trim();
+    const existing = cleanId ? orders.find(o => String(o.orderId).trim() === cleanId) : null;
+
+    const newOrder = existing || {
+      ...orderPayload,
+      status: 'PENDING', // PENDING -> CONFIRMED -> REJECTED
+      submittedAt: new Date().toISOString(),
+      confirmedAt: null,
+      billNo: null
+    };
+
+    if (!existing) {
+      orders.unshift(newOrder);
+      this.saveOrders(orders);
+    }
+
+    let synced = false;
+    if (typeof ShalomCloudSync !== 'undefined') {
+      try {
+        synced = await ShalomCloudSync.pushCustomerOrder(newOrder);
+      } catch (e) {
+        synced = false;
+      }
+    }
+
+    return { order: newOrder, synced };
   }
 
   /**

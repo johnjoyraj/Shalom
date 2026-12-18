@@ -82,11 +82,17 @@ class ShalomBillingManager {
       hour12: true
     });
 
+    const activeDeliveryCode = cartInstance.fulfillmentMethod === 'pickup'
+      ? 'pickup'
+      : (cartInstance.selectedDelivery || 'upto5km');
+
     let deliveryDescription = "Store Pickup (Gorakhpur Counter) - FREE";
-    if (cartInstance.selectedDelivery === 'upto5km') {
+    if (activeDeliveryCode === 'upto5km') {
       deliveryDescription = "Doorstep Delivery Up to 5 Km in Gorakhpur (₹50)";
-    } else if (cartInstance.selectedDelivery === 'upto10km') {
-      deliveryDescription = "City Delivery Up to 10 Km in Gorakhpur (₹100)";
+    } else if (activeDeliveryCode === '5to10km' || activeDeliveryCode === 'upto10km') {
+      deliveryDescription = "City Delivery (5–10 Km in Gorakhpur) (₹80)";
+    } else if (activeDeliveryCode === 'above10km') {
+      deliveryDescription = "Outer City Delivery (>10 Km in Gorakhpur) (₹120)";
     }
 
     this.activeOrder = {
@@ -114,7 +120,7 @@ class ShalomBillingManager {
       },
       delivery: {
         type: deliveryDescription,
-        code: cartInstance.selectedDelivery,
+        code: activeDeliveryCode,
         fee: totals.deliveryFee,
         geo: (formData.lat && formData.lng) || formData.mapsUrl ? {
           lat: formData.lat || '',

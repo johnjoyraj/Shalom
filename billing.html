@@ -4984,9 +4984,20 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
     // ========================================================================
     // CUSTOMER ONLINE ORDERS: APPROVAL & COMPLETION (SALES DEPARTMENT)
     // ========================================================================
+    async function getFirebaseAuthQuery() {
+      if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        try {
+          const tok = await firebase.auth().currentUser.getIdToken();
+          if (tok) return `?auth=${encodeURIComponent(tok)}`;
+        } catch (e) {}
+      }
+      return '';
+    }
+
     async function syncOnlineOrdersFromCloud() {
       try {
-        const resp = await fetch(`${FIREBASE_REST_URL}/orders.json`, { cache: 'no-store' });
+        const authQuery = await getFirebaseAuthQuery();
+        const resp = await fetch(`${FIREBASE_REST_URL}/orders.json${authQuery}`, { cache: 'no-store' });
         if (resp.ok) {
           const data = await resp.json();
           if (data && typeof data === 'object') {
@@ -5176,7 +5187,8 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
 
       // Also ensure Firebase /orders/{orderId} is patched via REST
       try {
-        await fetch(`${FIREBASE_REST_URL}/orders/${encodeURIComponent(order.orderId)}.json`, {
+        const authQuery = await getFirebaseAuthQuery();
+        await fetch(`${FIREBASE_REST_URL}/orders/${encodeURIComponent(order.orderId)}.json${authQuery}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: 'CONFIRMED', billNo, confirmedAt: now.toISOString(), approvedByStaff: activeStaff.name })
@@ -5209,7 +5221,8 @@ Thank you for shopping at Shalom Kerala Stores! Visit again! 🙏${autoFooter}`;
       }
 
       try {
-        await fetch(`${FIREBASE_REST_URL}/orders/${encodeURIComponent(orderId)}.json`, {
+        const authQuery = await getFirebaseAuthQuery();
+        await fetch(`${FIREBASE_REST_URL}/orders/${encodeURIComponent(orderId)}.json${authQuery}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: 'REJECTED', rejectReason: reason, rejectedAt: new Date().toISOString() })

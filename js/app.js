@@ -1733,6 +1733,17 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
   }
 
+  function getProductSearchIdentifiers(p) {
+    if (!p) return [];
+    const fields = [p.barcode, p.ean, p.gtin, p.productCode, p.sku, p.code, p.id];
+    const out = [];
+    for (const val of fields) {
+      const s = String(val || '').trim();
+      if (s && !out.includes(s)) out.push(s);
+    }
+    return out;
+  }
+
   function findProductByBarcode(scannedCode) {
     if (!scannedCode) return null;
     const raw = String(scannedCode).trim();
@@ -1740,41 +1751,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const digitsOnly = raw.replace(/\D/g, '');
     const strippedLeadingZeros = digitsOnly.replace(/^0+/, '');
 
+    // Prefer in-stock matches first, then fall back to full catalog so out-of-stock items are still recognized
     const inStockPool = SHALOM_PRODUCTS.filter(p => Number(p.stock) > 0);
+    const searchPools = [inStockPool, SHALOM_PRODUCTS];
 
-    // 1. Exact match on code or id
-    let product = inStockPool.find(p => {
-      const pCode = (p.code || '').toLowerCase().trim();
-      const pId = (p.id || '').toLowerCase().trim();
-      return pCode === query || pId === query;
-    });
-    if (product) return product;
-
-    // 2. Numeric match (EAN-13, UPC-A, barcode digits)
-    if (digitsOnly.length >= 4) {
-      product = inStockPool.find(p => {
-        const pDigits = (p.code || '').replace(/\D/g, '');
-        if (!pDigits) return false;
-        if (pDigits === digitsOnly) return true;
-        if (strippedLeadingZeros && pDigits.replace(/^0+/, '') === strippedLeadingZeros) return true;
-        return false;
-      });
+    for (const pool of searchPools) {
+      // 1. Exact match on barcode, ean, gtin, productCode, sku, code, or id
+      let product = pool.find(p =>
+        getProductSearchIdentifiers(p).some(val => val.toLowerCase() === query)
+      );
       if (product) return product;
-    }
 
-    // 3. Match code without prefix (e.g. SKU0012 -> 0012 or 12)
-    if (raw.length >= 3) {
-      product = inStockPool.find(p => {
-        const pCode = (p.code || '').toLowerCase();
-        return pCode.endsWith(query) || query.endsWith(pCode);
-      });
-      if (product) return product;
-    }
+      // 2. Numeric match (EAN-13, UPC-A, barcode digits)
+      if (digitsOnly.length >= 4) {
+        product = pool.find(p =>
+          getProductSearchIdentifiers(p).some(val => {
+            const pDigits = val.replace(/\D/g, '');
+            if (!pDigits) return false;
+            if (pDigits === digitsOnly) return true;
+            // Only normalize leading zeros for 8+ digit retail barcodes (e.g. UPC-A 12 -> EAN-13 0+12)
+            if (strippedLeadingZeros.length >= 8 && pDigits.replace(/^0+/, '') === strippedLeadingZeros) return true;
+            return false;
+          })
+        );
+        if (product) return product;
+      }
 
-    // 4. Keyword fallback in title
-    if (query.length >= 3) {
-      product = inStockPool.find(p => p.name.toLowerCase().includes(query));
-      if (product) return product;
+      // 3. Match alphanumeric/short SKU without prefix (e.g. SKU0012 -> 0012), never match 8+ digit barcodes as suffix of short SKUs
+      if (raw.length >= 3 && !/^\d{8,}$/.test(raw)) {
+        product = pool.find(p =>
+          getProductSearchIdentifiers(p).some(val => {
+            const lower = val.toLowerCase();
+            return lower.endsWith(query) || query.endsWith(lower);
+          })
+        );
+        if (product) return product;
+      }
+
+      // 4. Keyword fallback in title
+      if (query.length >= 3) {
+        product = pool.find(p => (p.name || '').toLowerCase().includes(query));
+        if (product) return product;
+      }
     }
 
     return null;
@@ -1893,6 +1911,43 @@ document.addEventListener('DOMContentLoaded', () => {
       playScannerBeep();
       triggerScannerHaptic();
 
+      const isOutOfStock = Number(product.stock) <= 0;
+      const displayCode = product.barcode || product.sku || product.code || product.id;
+
+      if (isOutOfStock) {
+        if (feedback) {
+          feedback.innerHTML = `⚠️ <strong>${escapeHtml(product.name)}</strong> is currently <strong>Out of Stock</strong>.`;
+        }
+        if (container) {
+          container.style.display = 'block';
+          container.innerHTML = `
+            <div class="scanned-product-popup">
+              <div class="scanned-badge" style="background:#fee2e2;color:#991b1b;">⚠️ Out of Stock</div>
+              <div class="scanned-product-flex">
+                <img src="${product.image || 'images/placeholder-product.svg'}" alt="${escapeHtml(product.name)}" class="scanned-product-thumb" onerror="this.src='images/placeholder-product.svg'">
+                <div class="scanned-product-details">
+                  <div class="scanned-product-title">${escapeHtml(product.name)}</div>
+                  <div class="scanned-product-pricing">₹${product.price}</div>
+                  <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">${product.barcode ? `Barcode: <code>${escapeHtml(product.barcode)}</code>` : `SKU: <code>${escapeHtml(displayCode)}</code>`}</div>
+                </div>
+              </div>
+              <div class="scanned-action-row">
+                <button type="button" class="btn-scan-continue" id="btnScanContinueScan">
+                  ➕ Scan Next Item
+                </button>
+              </div>
+            </div>
+          `;
+          document.getElementById('btnScanContinueScan')?.addEventListener('click', () => {
+            container.style.display = 'none';
+            lastScannedItemCode = null;
+            if (feedback) feedback.innerHTML = `📷 Ready. Point camera at next barcode.`;
+          });
+        }
+        showToast(`"${product.name}" is currently out of stock.`, 'error');
+        return;
+      }
+
       // Add to cart
       shalomCart.addItem(product, 1);
       showToast(`🛒 Added to Kart: ${product.name} (₹${product.price})`, 'success');
@@ -1903,7 +1958,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Display live scanned product card inside scanner modal
       if (container) {
-        const cartItem = (shalomCart.items || []).find(item => item.id === product.id);
+        const cartItem = (shalomCart.items || []).find(item => item.productId === product.id || item.id === product.id);
         const currentQty = cartItem ? cartItem.quantity : 1;
         const discountPercentage = product.mrp > product.price 
           ? Math.round(((product.mrp - product.price) / product.mrp) * 100) 
@@ -1914,15 +1969,15 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="scanned-product-popup">
             <div class="scanned-badge">✅ Just Added to Kart (Qty: ${currentQty})</div>
             <div class="scanned-product-flex">
-              <img src="${product.image || 'images/placeholder-product.svg'}" alt="${product.name}" class="scanned-product-thumb" onerror="this.src='images/placeholder-product.svg'">
+              <img src="${product.image || 'images/placeholder-product.svg'}" alt="${escapeHtml(product.name)}" class="scanned-product-thumb" onerror="this.src='images/placeholder-product.svg'">
               <div class="scanned-product-details">
-                <div class="scanned-product-title">${product.name}</div>
+                <div class="scanned-product-title">${escapeHtml(product.name)}</div>
                 <div class="scanned-product-pricing">
                   ₹${product.price}
                   ${product.mrp > product.price ? `<span class="scanned-product-mrp">₹${product.mrp}</span>` : ''}
                   ${discountPercentage > 0 ? `<span style="color: #15803d; font-size: 0.76rem; margin-left: 4px;">(${discountPercentage}% OFF)</span>` : ''}
                 </div>
-                <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">Barcode / SKU: <code>${product.code || product.id}</code></div>
+                <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">${product.barcode ? `Barcode: <code>${escapeHtml(product.barcode)}</code>` : `SKU: <code>${escapeHtml(displayCode)}</code>`}</div>
               </div>
             </div>
             <div class="scanned-action-row">
@@ -1930,7 +1985,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ➕ Scan Next Item
               </button>
               <button type="button" class="btn-scan-view-cart" id="btnScanGoToCart">
-                🛒 View Kart (${shalomCart.getTotalCount()}) →
+                🛒 View Kart (${shalomCart.getTotals().itemCount}) →
               </button>
             </div>
           </div>
@@ -2166,34 +2221,57 @@ document.addEventListener('DOMContentLoaded', () => {
    * Finalize Payment: Dispatches Order directly to Inventory Page Queue
    * (Per requirement: Stock is deducted and bill is created ONLY after Admin confirms)
    */
-  function finalizePaymentAndShowInvoice(utrNumber = null) {
+  let isSubmittingOrder = false;
+
+  async function finalizePaymentAndShowInvoice(utrNumber = null) {
+    if (isSubmittingOrder) return;
     shalomUpi.clearInterval();
     const activeOrder = shalomBilling.activeOrder;
     if (!activeOrder) return;
 
-    const generatedUtr = utrNumber || `UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`;
-    const fbUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
-    if (fbUser && fbUser.uid) {
-      activeOrder.customerUid = fbUser.uid;
+    isSubmittingOrder = true;
+    try {
+      const generatedUtr = utrNumber || `UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`;
+      const fbUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      if (fbUser && fbUser.uid) {
+        activeOrder.customerUid = fbUser.uid;
+      }
+      activeOrder.payment.status = "AWAITING_STORE_CONFIRMATION";
+      activeOrder.payment.utr = generatedUtr;
+      activeOrder.payment.paidAt = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+      // Submit to store order queue & await cloud persistence
+      let submittedOrder = activeOrder;
+      let cloudSynced = false;
+      if (typeof shalomOrderQueue !== 'undefined') {
+        if (typeof shalomOrderQueue.submitCustomerOrderAsync === 'function') {
+          const res = await shalomOrderQueue.submitCustomerOrderAsync(activeOrder);
+          submittedOrder = res.order;
+          cloudSynced = res.synced;
+        } else {
+          submittedOrder = shalomOrderQueue.submitCustomerOrder(activeOrder);
+          cloudSynced = true;
+        }
+      }
+
+      if (!cloudSynced) {
+        showToast('Network issue: order saved on this device, retrying sync to store counter...', 'error');
+      }
+
+      shalomCart.clear();
+      shalomUpi.playSuccessSound();
+
+      displayOrderSubmittedConfirmation(submittedOrder, cloudSynced);
+      if (submittedOrder.delivery && submittedOrder.delivery.code !== 'pickup') {
+        const waUrl = buildStoreDeliveryWhatsAppUrl(submittedOrder);
+        window.open(waUrl, '_blank');
+      }
+      if (cloudSynced) {
+        showToast(`Order #${submittedOrder.orderId} placed! Sent for staff verification.`, 'success');
+      }
+    } finally {
+      isSubmittingOrder = false;
     }
-    activeOrder.payment.status = "AWAITING_STORE_CONFIRMATION";
-    activeOrder.payment.utr = generatedUtr;
-    activeOrder.payment.paidAt = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-
-    // Submit to store order queue!
-    const submittedOrder = (typeof shalomOrderQueue !== 'undefined')
-      ? shalomOrderQueue.submitCustomerOrder(activeOrder)
-      : activeOrder;
-
-    shalomCart.clear();
-    shalomUpi.playSuccessSound();
-
-    displayOrderSubmittedConfirmation(submittedOrder);
-    if (submittedOrder.delivery && submittedOrder.delivery.code !== 'pickup') {
-      const waUrl = buildStoreDeliveryWhatsAppUrl(submittedOrder);
-      window.open(waUrl, '_blank');
-    }
-    showToast(`Order #${submittedOrder.orderId} placed! Sent to store counter.`, 'success');
   }
 
   function buildStoreDeliveryWhatsAppUrl(order) {
@@ -2228,22 +2306,27 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
     return `https://api.whatsapp.com/send?phone=917379325499&text=${encodeURIComponent(msg)}`;
   }
 
-  function displayOrderSubmittedConfirmation(order) {
+  function displayOrderSubmittedConfirmation(order, cloudSynced = true) {
     switchView('invoice');
     const customer = order.customer || {};
     const delivery = order.delivery || {};
     const totals = order.totals || {};
 
     const isRazorpayPaid = order.payment && order.payment.method === 'Razorpay Checkout';
+    const syncBanner = cloudSynced
+      ? `<div style="display: inline-block; background: ${isRazorpayPaid ? '#d1fae5; color: #065f46' : '#fef3c7; color: #92400e'}; padding: 6px 14px; border-radius: 20px; font-weight: 800; font-size: 0.8rem; margin-top: 6px;">
+            ${isRazorpayPaid ? 'RAZORPAY PAYMENT VERIFIED • SENT TO STORE COUNTER' : 'AWAITING STORE CONFIRMATION & PAYMENT VERIFICATION'}
+          </div>`
+      : `<div style="display: inline-block; background: #fee2e2; color: #991b1b; padding: 6px 14px; border-radius: 20px; font-weight: 800; font-size: 0.8rem; margin-top: 6px;">
+            ⚠️ SAVED OFFLINE — PENDING NETWORK SYNC TO STORE COUNTER
+          </div>`;
 
     elements.invoiceContainer.innerHTML = `
       <div class="gst-tax-invoice" style="border: 2px solid #d4af37; border-radius: 16px; padding: 32px; background: #fff; max-width: 640px; margin: 0 auto; box-shadow: 0 10px 30px rgba(6, 40, 30, 0.08);">
         <div style="text-align: center; margin-bottom: 24px;">
           <div style="font-size: 3rem; margin-bottom: 8px;">${isRazorpayPaid ? '✅' : '⏳'}</div>
-          <h2 style="color: #0c3c2e; margin: 0 0 6px 0; font-family: var(--font-serif);">${isRazorpayPaid ? 'Payment Received Successfully!' : 'Order Sent to Store Counter!'}</h2>
-          <div style="display: inline-block; background: ${isRazorpayPaid ? '#d1fae5; color: #065f46' : '#fef3c7; color: #92400e'}; padding: 6px 14px; border-radius: 20px; font-weight: 800; font-size: 0.8rem; margin-top: 6px;">
-            ${isRazorpayPaid ? 'RAZORPAY PAYMENT VERIFIED • SENT TO STORE COUNTER' : 'AWAITING STORE CONFIRMATION & PAYMENT VERIFICATION'}
-          </div>
+          <h2 style="color: #0c3c2e; margin: 0 0 6px 0; font-family: var(--font-serif);">${isRazorpayPaid ? 'Payment Received Successfully!' : (cloudSynced ? 'Order Sent to Store Counter!' : 'Order Saved Locally (Sync Pending)')}</h2>
+          ${syncBanner}
           <p style="color: #5b6f65; font-size: 0.88rem; margin: 12px 0 0 0;">
             Thank you, <strong>${customer.name || 'Customer'}</strong>! Your order request has been received by <strong>Shalom Kerala Stores</strong>.
           </p>
@@ -2471,7 +2554,9 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
 
   function openBillingCheckoutView() {
     switchView('billing');
-    const curDel = shalomCart.selectedDelivery || 'upto5km';
+    const curDel = shalomCart.fulfillmentMethod === 'pickup'
+      ? 'pickup'
+      : (shalomCart.selectedDelivery || 'upto5km');
     document.querySelectorAll('input[name="checkoutDelivery"]').forEach(r => {
       r.checked = (r.value === curDel);
     });
@@ -2480,6 +2565,7 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
     if (session) {
       if (document.getElementById('billingName')) document.getElementById('billingName').value = session.name || '';
       if (document.getElementById('billingPhone')) document.getElementById('billingPhone').value = session.phone || '';
+      if (document.getElementById('billingEmail') && session.email) document.getElementById('billingEmail').value = session.email;
     }
   }
 
@@ -2524,7 +2610,10 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
         mapsUrl: document.getElementById('billingMapsUrl')?.value || ''
       };
 
-      const validation = shalomBilling.validateBillingDetails(formData, shalomCart.selectedDelivery);
+      const activeDelivery = shalomCart.fulfillmentMethod === 'pickup'
+        ? 'pickup'
+        : (shalomCart.selectedDelivery || 'upto5km');
+      const validation = shalomBilling.validateBillingDetails(formData, activeDelivery);
 
       document.querySelectorAll('.field-error-msg').forEach(el => el.textContent = '');
       document.querySelectorAll('.input-control').forEach(el => el.classList.remove('has-error'));
@@ -2742,12 +2831,18 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
       } catch (e) {}
 
       let changed = false;
+      const productById = new Map(SHALOM_PRODUCTS.map(p => [p.id, p]));
       Object.keys(cloudStock).forEach(pid => {
         const entry = cloudStock[pid];
         const qty = (typeof entry === 'object' && entry !== null) ? Number(entry.stock) : Number(entry);
         if (!isNaN(qty)) {
           overrides[pid] = Math.max(0, qty);
           changed = true;
+        }
+        const prod = productById.get(pid);
+        if (prod && entry && typeof entry === 'object') {
+          if (!prod.barcode && entry.barcode) prod.barcode = String(entry.barcode).trim();
+          if (!prod.sku && entry.sku) prod.sku = String(entry.sku).trim();
         }
       });
 

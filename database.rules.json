@@ -17,7 +17,7 @@
       ".indexOn": ["submittedAt", "status", "phone", "customerUid"],
       "$orderId": {
         ".read": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true || data.child('customerUid').val() == auth.uid)",
-        ".write": "auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true || (!data.exists() && newData.child('customerUid').val() == auth.uid) || data.child('customerUid').val() == auth.uid)",
+        ".write": "(auth != null && (auth.token.email == 'johnjoyraj@gmail.com' || root.child('approved_staff').child(auth.token.email.replace('.', ',')).child('active').val() == true || (!data.exists() && newData.child('customerUid').val() == auth.uid) || data.child('customerUid').val() == auth.uid)) || (!data.exists() && newData.exists() && newData.child('status').val() == 'PENDING' && newData.hasChildren(['orderId', 'status', 'customer', 'items', 'totals', 'submittedAt']) && newData.child('customer').hasChildren(['name', 'phone']) && newData.child('items').hasChildren())",
         ".validate": "newData.exists() ? newData.hasChildren(['orderId', 'status']) : true"
       }
     },
