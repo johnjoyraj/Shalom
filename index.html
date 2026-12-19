@@ -632,19 +632,19 @@
               </div>
             </div>
 
-            <!-- Simulator & Verification -->
+            <!-- Payment Verification (Production-Safe) -->
             <div class="upi-verify-section">
               <div style="font-size: 0.85rem; font-weight: 700; color: var(--emerald-950); margin-bottom: 8px;">
-                Instant Verification & Simulation
+                Payment Verification (UTR / Razorpay Payment ID)
               </div>
 
-              <!-- Quick One-Click Simulation Button -->
-              <button type="button" class="btn simulate-btn" id="simulatePaymentBtn">
-                <span>✓ Instant UPI Simulation (One Click)</span>
+              <!-- Simulation button hidden & disabled in production; dev-only on localhost -->
+              <button type="button" class="btn simulate-btn" id="simulatePaymentBtn" style="display: none;" disabled>
+                <span>✓ Instant UPI Simulation (Local Dev Only)</span>
               </button>
 
               <div style="text-align: center; font-size: 0.72rem; color: var(--text-muted); margin: 6px 0;">
-                — OR enter 12-digit UTR / Razorpay Payment ID —
+                — Enter 12-digit UPI UTR / Razorpay Payment ID —
               </div>
 
               <div class="manual-utr-form">

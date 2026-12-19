@@ -17,3 +17,7 @@ BROADCAST_LISTS/
 backups/
 ops_automation_state.json
 Sample.pdf
+js/admin-cost-data.js
+android/app/src/main/assets/www/js/admin-cost-data.js
+SHALOM.xlsx
+schema.sql

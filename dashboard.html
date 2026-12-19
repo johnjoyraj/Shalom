@@ -2600,7 +2600,7 @@
   <script src="js/html5-qrcode.min.js"></script>
   <script src="js/products.js"></script>
   <script src="js/erp-core.js?v=20261217"></script>
-  <script src="js/admin-cost-data.js"></script>
+  <!-- Confidential admin cost data removed from public hosting; loaded via authenticated RTDB only -->
   <script src="js/admin-erp.js?v=20261218"></script>
   <script src="js/store-automations.js?v=20261204"></script>
   <script src="js/ops-automation.js?v=20261202hi"></script>
@@ -2641,107 +2641,10 @@
 
     // Master Baseline Party Directory (Extracted from SHALOM.xlsx)
     // ONLY parties with active pending balances
-    const BASELINE_PARTIES = [
-      {
-        id: "pty-001",
-        name: "Anna Cafe Maharajganj",
-        mobile: "7275559575",
-        type: "Customer",
-        location: "Maharajganj",
-        pendingAmount: 9276.05,
-        lastTransactionDate: "2026-10-02",
-        notes: "Directory Ledger Balance"
-      },
-      {
-        id: "pty-002",
-        name: "Daniel LEF GKP",
-        mobile: "7418174473",
-        type: "Customer",
-        location: "Gorakhpur (LEF)",
-        pendingAmount: 7000.00,
-        lastTransactionDate: "2026-10-02",
-        notes: "Directory Ledger Balance"
-      },
-      {
-        id: "pty-003",
-        name: "Akhilesh Malayalee Air Force Gkp",
-        mobile: "7907992845",
-        type: "Customer",
-        location: "Air Force Station, Gorakhpur",
-        pendingAmount: 58935.32,
-        lastTransactionDate: "2026-09-25",
-        notes: "Monthly credit grocery supplies"
-      },
-      {
-        id: "pty-004",
-        name: "Reeba Chechi 2022",
-        mobile: "8354054607",
-        type: "Customer",
-        location: "Chargawan, Gorakhpur",
-        pendingAmount: 24746.80,
-        lastTransactionDate: "2026-09-25",
-        notes: "Kerala provisions monthly due"
-      },
-      {
-        id: "pty-005",
-        name: "Avdhesh",
-        mobile: "8828279095",
-        type: "Customer",
-        location: "Gorakhpur",
-        pendingAmount: 18570.00,
-        lastTransactionDate: "2026-10-02",
-        notes: "Counter credit order balance"
-      },
-      {
-        id: "pty-006",
-        name: "Subin Enterprises Delhi",
-        mobile: "9152761419",
-        type: "Supplier",
-        location: "Delhi Wholesale Hub",
-        pendingAmount: 31601.59,
-        lastTransactionDate: "2026-10-02",
-        notes: "Kerala masalas & groceries consignment"
-      },
-      {
-        id: "pty-007",
-        name: "Aneesh",
-        mobile: "9544399747",
-        type: "Customer",
-        location: "Gorakhpur",
-        pendingAmount: 1189.00,
-        lastTransactionDate: "2026-10-02",
-        notes: "Provisions balance"
-      },
-      {
-        id: "pty-008",
-        name: "Shambhoo Chouhan",
-        mobile: "9565050157",
-        type: "Customer",
-        location: "Gorakhpur",
-        pendingAmount: 12653.00,
-        lastTransactionDate: "2026-10-02",
-        notes: "Store credit ledger balance"
-      },
-      {
-        id: "pty-009",
-        name: "Fishwala Delhi",
-        mobile: "9891985633",
-        type: "Supplier",
-        location: "Delhi Wholesale Mandi",
-        pendingAmount: 30930.00,
-        lastTransactionDate: "2026-10-02",
-        notes: "Fresh Kerala Fish consignment PO"
-      }
-    ];
+    const BASELINE_PARTIES = [];
 
-    // Baseline Inventory Valuation (Extracted from SHALOM.xlsx)
-    const BASELINE_STOCK = {
-      totalValuation: 581370.00,
-      totalItems: 1292,
-      totalUnits: 11351,
-      outOfStockCount: 0,
-      lowStockCount: 0
-    };
+    // Baseline Inventory Valuation fallback (zeroed until Admin authenticates)
+    const BASELINE_STOCK = { totalValuation: 0, totalItems: 0, totalUnits: 0, outOfStockCount: 0, lowStockCount: 0 };
 
     // Live Dynamic Stock Valuation Engine (from products.js + localStorage live stock)
     function calculateLiveStockValuation() {
@@ -2834,7 +2737,13 @@
       dashFirebaseAuthInitialized = true;
       ShalomGoogleAuth.consumeRedirectResult().catch(() => {});
       firebase.auth().onAuthStateChanged((user) => {
-        if (!user || user.emailVerified !== true || !ShalomGoogleAuth.isAdminEmail(user.email)) return;
+        if (!user || user.emailVerified !== true || !ShalomGoogleAuth.isAdminEmail(user.email)) {
+          localStorage.removeItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
+          sessionStorage.removeItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
+          sessionStorage.removeItem("shalom_erp_auth_session");
+          showAdminLockScreen();
+          return;
+        }
         const email = String(user.email || "").toLowerCase();
         const sessionData = {
           user: email,
@@ -2861,11 +2770,9 @@
 
     function checkAdminAuthentication() {
       initDashboardFirebaseAuthSync();
-      // Check existing ERP session or Dashboard Admin session
-      const savedAdminSession = localStorage.getItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY) || sessionStorage.getItem(DASHBOARD_CONFIG.STORAGE_SESSION_KEY);
-      const erpSession = sessionStorage.getItem("shalom_erp_auth_session");
-
-      if (savedAdminSession || erpSession) {
+      // Require a live verified Firebase Admin session (never unlock from stale localStorage alone)
+      const fbUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+      if (fbUser && fbUser.emailVerified === true && typeof ShalomGoogleAuth !== "undefined" && ShalomGoogleAuth.isAdminEmail(fbUser.email)) {
         unlockDashboardInterface();
       } else {
         showAdminLockScreen();

@@ -2634,22 +2634,32 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
       startUpiPaymentFlow(order);
     });
 
-    // Simulate UPI Payment Button
-    elements.simulatePaymentBtn?.addEventListener('click', () => {
-      elements.simulatePaymentBtn.disabled = true;
-      elements.simulatePaymentBtn.innerHTML = `
-        <span class="spinner-inline"></span>
-        <span>Simulating Bank UPI Approval for 7379325499@ybl...</span>
-      `;
-
-      setTimeout(() => {
+    // Simulate UPI Payment Button — strictly disabled in production
+    const isLocalDevHost = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    if (elements.simulatePaymentBtn) {
+      if (isLocalDevHost) {
+        elements.simulatePaymentBtn.style.display = '';
         elements.simulatePaymentBtn.disabled = false;
-        elements.simulatePaymentBtn.innerHTML = `
-          <span>✓ Instant UPI Simulation (One Click)</span>
-        `;
-        finalizePaymentAndShowInvoice();
-      }, 1300);
-    });
+        elements.simulatePaymentBtn.addEventListener('click', () => {
+          elements.simulatePaymentBtn.disabled = true;
+          elements.simulatePaymentBtn.innerHTML = `
+            <span class="spinner-inline"></span>
+            <span>Simulating Bank UPI Approval for 7379325499@ybl...</span>
+          `;
+
+          setTimeout(() => {
+            elements.simulatePaymentBtn.disabled = false;
+            elements.simulatePaymentBtn.innerHTML = `
+              <span>✓ Instant UPI Simulation (Local Dev Only)</span>
+            `;
+            finalizePaymentAndShowInvoice();
+          }, 1300);
+        });
+      } else {
+        elements.simulatePaymentBtn.style.display = 'none';
+        elements.simulatePaymentBtn.disabled = true;
+      }
+    }
 
     // Manual Verify UTR Button
     elements.manualVerifyBtn?.addEventListener('click', () => {

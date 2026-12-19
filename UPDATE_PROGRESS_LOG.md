@@ -1,14 +1,15 @@
 # Shalom Kerala Stores — Progress & Deployment Log
 
-Last Updated: 2026-12-18
+Last Updated: 2026-12-19
 Live URL: `https://store.shalomconnect.in`
-Latest Deployed Commit: `efb3297` (plus Mobile Barcode Scanning & Checkout Repair commit)
-Active Service Worker: `sw.js` (`shalom-store-v23`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
+Latest Deployed Commit: `a4bc00d` (plus Critical Audit Security Fixes commit)
+Active Service Worker: `sw.js` (`shalom-store-v24`, `cache: 'no-store'` for HTML + `controllerchange` auto-reload)
 
 ## Completed Levels (`see-latest-update.txt`)
 
 | Level | Scope | Status | Key Files |
 |---|---|---|---|
+| **Critical Security & Audit Fixes** | Backed up target files to `backups/pre_critical_audit_fix_20261219/`; untracked `js/admin-cost-data.js`, `android/app/src/main/assets/www/js/admin-cost-data.js`, `SHALOM.xlsx`, `schema.sql` and added to `.gitignore`; removed `admin-cost-data.js` from `sw.js` precache & fixed missing `images/spices_masala.jpg` → `images/spices.jpg`; hidden/disabled `#simulatePaymentBtn` in production (`localhost`/`127.0.0.1` dev-only); removed hardcoded `BASELINE_PARTIES` PII & stale `localStorage` auth bypass in `dashboard.html`; fixed `billing.html` auth'd REST calls & honest `Cloud Synced` / `Auth Required` / `Offline` status badge; audited 99 `₹0` prices, 83 `mrp<price` anomalies & GST (`products.js`: 1,383 at `0%`; `admin-cost-data.js`: 1,223 at `0%`, 3 at `5%`, 1 at `12%`) without modifying prices/tax rates | **DEPLOYED & VERIFIED** | `.gitignore`, `sw.js`, `index.html`, `js/app.js`, `dashboard.html`, `billing.html` |
 | **Mobile Barcode Scanning & Checkout Repair** | Added explicit `barcode` (830 valid manufacturer barcodes `^\d{8,14}$`) and `sku` (1,383 unique SKUs) to `js/products.js` without altering product IDs/stock; updated `findProductByBarcode` & `onBarcodeScanned` in `js/app.js` to search `barcode/ean/gtin/productCode/sku/code/id` across full catalog, report out-of-stock clearly, and prevent invalid barcode false matches; fixed `shalomCart.getTotals().itemCount`; fixed `pickup` vs delivery state in `js/app.js` & `js/billing.js`; added validated create-only `PENDING` guest checkout rule in `database.rules.json` (deployed to `adonaibroadcast-11095`), idempotent async cloud sync in `js/orders.js` & `js/cloud-sync.js`, and authenticated REST fallback in `billing.html`; verified via RTDB emulator (order/barcode + 9/9 stock-check) and browser QA | **DEPLOYED & VERIFIED** | `js/products.js`, `js/app.js`, `js/orders.js`, `js/cloud-sync.js`, `js/billing.js`, `billing.html`, `database.rules.json`, `tests/orders-checkout-rtdb.emulator.test.js`, `sw.js` |
 | **Production Reset & Fresh Ops** | Cleared all sample transactional nodes in `adonaibroadcast-11095`, imported 1,383 authoritative products (`shalom_inventory_exact_web_structure.xlsx`) into `js/products.js` and `/stock` (4 categories, 12,340.67 opening units, 0 rejected), preserved 5 staff / 10 suppliers / 110 customers, added weekly Sunday 11:00 PM IST backup (`backup_manager.py`, `.github/workflows/weekly-backup.yml`), admin-only `/system_backups` rules, and Backup/Restore UI in `dashboard.html` | **DEPLOYED & VERIFIED** | `js/products.js`, `js/admin-erp.js`, `dashboard.html`, `database.rules.json`, `backup_manager.py`, `.github/workflows/weekly-backup.yml`, `sw.js` |
 |---|---|---|---|

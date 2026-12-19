@@ -2620,27 +2620,40 @@
       setInterval(update, 1000);
     }
 
-    // Real-Time Cloud Status Indicator
-    function initCloudSyncStatus() {
+    // Real-Time Cloud Status Indicator (reflects actual Firebase connectivity + auth)
+    function setCloudStatusUI(state, label) {
       const badge = document.getElementById('cloudStatusBadge');
       const dot = document.getElementById('cloudDot');
       const txt = document.getElementById('cloudStatusText');
+      if (!dot || !txt) return;
+      if (state === 'synced') {
+        dot.innerText = '🟢';
+        txt.innerText = label || 'Cloud Synced';
+        if (badge) badge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      } else if (state === 'auth_required') {
+        dot.innerText = '🔴';
+        txt.innerText = label || 'Auth Required';
+        if (badge) badge.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+      } else {
+        dot.innerText = '🟡';
+        txt.innerText = label || 'Offline / Connecting';
+        if (badge) badge.style.borderColor = 'rgba(245, 158, 11, 0.5)';
+      }
+    }
 
+    function initCloudSyncStatus() {
+      setCloudStatusUI('offline', 'Connecting…');
       if (typeof ShalomCloudSync !== 'undefined' && ShalomCloudSync.onStatusChange) {
-        ShalomCloudSync.onStatusChange((connected, msg) => {
-          if (connected) {
-            dot.innerText = '🟢';
-            txt.innerText = 'Cloud Synced';
-            badge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+        ShalomCloudSync.onStatusChange((connected) => {
+          const hasAuth = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser);
+          if (connected && hasAuth) {
+            setCloudStatusUI('synced', 'Cloud Synced');
+          } else if (connected && !hasAuth) {
+            setCloudStatusUI('auth_required', 'Auth Required');
           } else {
-            dot.innerText = '🟢';
-            txt.innerText = 'Cloud Live';
-            badge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+            setCloudStatusUI('offline', 'Offline');
           }
         });
-      } else {
-        dot.innerText = '🟢';
-        txt.innerText = 'Cloud Live';
       }
     }
 
@@ -2681,14 +2694,22 @@
     // CLOUD DATABASE BIDIRECTIONAL SYNC (GOOGLE FIREBASE)
     // ========================================================================
     async function syncBillsFromCloud() {
-      const dot = document.getElementById('cloudDot');
-      const txt = document.getElementById('cloudStatusText');
-
       try {
-        const resp = await fetch(`${FIREBASE_REST_URL}/bills.json`, { cache: 'no-store' });
-        if (!resp.ok) return;
+        const authQuery = await getFirebaseAuthQuery();
+        const resp = await fetch(`${FIREBASE_REST_URL}/bills.json${authQuery}`, { cache: 'no-store' });
+        if (resp.status === 401 || resp.status === 403) {
+          setCloudStatusUI('auth_required', 'Auth Required');
+          return;
+        }
+        if (!resp.ok) {
+          setCloudStatusUI('offline', 'Sync Error');
+          return;
+        }
         const cloudData = await resp.json();
-        if (!cloudData) return;
+        if (!cloudData) {
+          setCloudStatusUI('synced', 'Cloud Synced');
+          return;
+        }
 
         const localBills = getStoredBills();
         const billsMap = new Map();
@@ -2718,16 +2739,21 @@
         updateBillNumberUI();
         loadPreviousBills();
 
-        if (dot) dot.innerText = '🟢';
-        if (txt) txt.innerText = 'Cloud Synced';
+        setCloudStatusUI('synced', 'Cloud Synced');
       } catch (err) {
+        setCloudStatusUI('offline', 'Offline');
         console.warn('Could not sync bills from cloud:', err);
       }
     }
 
     async function syncExpensesFromCloud() {
       try {
-        const resp = await fetch(`${FIREBASE_REST_URL}/expenses.json`, { cache: 'no-store' });
+        const authQuery = await getFirebaseAuthQuery();
+        const resp = await fetch(`${FIREBASE_REST_URL}/expenses.json${authQuery}`, { cache: 'no-store' });
+        if (resp.status === 401 || resp.status === 403) {
+          setCloudStatusUI('auth_required', 'Auth Required');
+          return;
+        }
         if (!resp.ok) return;
         const cloudData = await resp.json();
         if (!cloudData) return;
