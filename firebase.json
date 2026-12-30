@@ -1,5 +1,60 @@
 {
   "database": {
     "rules": "database.rules.json"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      ".gitignore",
+      ".nojekyll",
+      "CNAME",
+      "**/.*",
+      "**/.git/**",
+      "**/.github/**",
+      "**/node_modules/**",
+      "**/__pycache__/**",
+      "android/**",
+      "backups/**",
+      "BROADCAST_LISTS/**",
+      "campaign-kit/**",
+      "Docs/**",
+      "project_docs/**",
+      "saas/**",
+      "tests/**",
+      "webhook/**",
+      "js/admin-cost-data.js",
+      "js/products_extracted.json",
+      "**/*.py",
+      "**/*.ps1",
+      "**/*.bat",
+      "**/*.md",
+      "**/*.txt",
+      "**/*.log",
+      "**/*.bak",
+      "**/*.stock-check-backup",
+      "**/*.xlsx",
+      "**/*.xls",
+      "**/*.csv",
+      "**/*.sql",
+      "**/*.pdf",
+      "**/*.zip",
+      "**/*.rules",
+      "database.rules.json",
+      "ops_automation_state.json",
+      "inventory_sample.json"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(html|js)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
+    ]
   }
 }
