@@ -231,6 +231,13 @@ document.addEventListener('DOMContentLoaded', () => {
     infoBackdrop?.addEventListener('click', closeStoreInfoModal);
   }
 
+  const STOREFRONT_HIDDEN_CATEGORIES = new Set(['church-articles', 'fixed-assets']);
+
+  function getStorefrontCategories() {
+    if (typeof SHALOM_CATEGORIES === 'undefined') return [];
+    return SHALOM_CATEGORIES.filter(c => !STOREFRONT_HIDDEN_CATEGORIES.has(c.id));
+  }
+
   function renderShopByCategoryStrip() {
     const strip = document.getElementById('shopByCategoryStrip');
     if (!strip || typeof SHALOM_CATEGORIES === 'undefined') return;
@@ -239,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="shop-cat-img-wrap" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0c3c2e,#062b1e);color:#f4df91;font-size:1.8rem;">🌴</div>
         <div class="shop-cat-name">All Items</div>
       </button>`;
-    strip.innerHTML = allCard + SHALOM_CATEGORIES.map(cat => `
+    strip.innerHTML = allCard + getStorefrontCategories().map(cat => `
       <button type="button" class="shop-cat-card ${state.currentCategory === cat.id ? 'active' : ''}" data-cat-id="${cat.id}" style="border-color: ${state.currentCategory === cat.id ? '#d4af37' : '#e5e7eb'};">
         <div class="shop-cat-img-wrap">
           <img src="${cat.image}" alt="${cat.name}" loading="lazy" />
@@ -314,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (elements.allCatsDropdown) {
       elements.allCatsDropdown.innerHTML = `
         <div class="all-cats-grid">
-          ${SHALOM_CATEGORIES.map(cat => `
+          ${getStorefrontCategories().map(cat => `
             <div class="all-cats-card" data-cat="${cat.id}">
               <img src="${cat.image}" alt="${cat.name}" class="all-cats-card-img" loading="lazy" />
               <div class="all-cats-card-content">
@@ -345,7 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 2. Populate Main Category Items Track (Category picture + Name + Dropdown Items)
-    elements.mainCategoryItemsTrack.innerHTML = SHALOM_CATEGORIES.map(cat => `
+    elements.mainCategoryItemsTrack.innerHTML = getStorefrontCategories().map(cat => `
       <div class="main-menu-item" data-category-id="${cat.id}">
         <button type="button" class="main-menu-btn ${state.currentCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">
           <img src="${cat.image}" alt="${cat.name}" class="main-menu-cat-pic" loading="lazy" />
@@ -492,7 +499,7 @@ document.addEventListener('DOMContentLoaded', () => {
    * Phase 2 Helpers: Active Catalog, Currency Formatting, Title Case
    */
   function getActiveCatalogProducts() {
-    return SHALOM_PRODUCTS.filter(p => p.inStock && Number(p.stock) > 0);
+    return SHALOM_PRODUCTS.filter(p => p.visible !== false && p.hideFromStorefront !== true && p.inStock && Number(p.stock) > 0);
   }
 
   function updateUnifiedCatalogCounts() {
@@ -500,9 +507,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const heroEl = document.getElementById('heroCatalogCount');
     if (heroEl) heroEl.textContent = `${active.length.toLocaleString('en-IN')}+`;
 
-    const foodCats = new Set(['kerala-food', 'snacks', 'masalas-spices', 'rice-items', 'oils-ghee', 'beverages', 'grains-flours', 'fish-meat', 'pickles-condiments', 'sweets-bakery', 'raw-items-produce']);
+    const foodCats = new Set(['kerala-food-items', 'kerala-food', 'snacks', 'masalas-spices', 'rice-items', 'oils-ghee', 'beverages', 'grains-flours', 'fish-meat', 'pickles-condiments', 'sweets-bakery', 'raw-items-produce']);
     const churchCats = new Set(['church-articles', 'books-bibles', 'kerala-clothing']);
-    const statCats = new Set(['stationery', 'electronics', 'household-cleaning', 'healthcare-items', 'cookware']);
+    const statCats = new Set(['stationary-items', 'stationery', 'electronics', 'household-cleaning', 'healthcare-items', 'cookware']);
 
     const foodCount = active.filter(p => foodCats.has(p.category)).length;
     const churchCount = active.filter(p => churchCats.has(p.category)).length;
@@ -557,7 +564,7 @@ document.addEventListener('DOMContentLoaded', () => {
       image: 'images/hero.jpg'
     };
 
-    const categories = [allPill, ...SHALOM_CATEGORIES.map(c => {
+    const categories = [allPill, ...getStorefrontCategories().map(c => {
       const availableCount = activeProducts.filter(p => p.category === c.id).length;
       return { ...c, totalCount: availableCount };
     })];
@@ -1119,10 +1126,8 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
 
           <div class="quickview-meta-box">
-            <div><strong>🏬 Store Address:</strong> Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur, UP – 273004</div>
-            <div><strong>🕒 Store Hours:</strong> Mon–Sat: 10:00 AM – 8:30 PM (No Break) • Sun: Closed (<a href="tel:+917379325499" style="color: var(--emerald-700); text-decoration: underline;">Urgent Call: +91 73793 25499</a>)</div>
             <div><strong>⚡ Instant Payment:</strong> Official UPI <strong>7379325499@ybl</strong> (PhonePe, GPay, Paytm)</div>
-            <div><strong>🛵 Gorakhpur Delivery:</strong> Up to 5 Km: ₹50 • Up to 10 Km: ₹100 • Store Pickup: FREE</div>
+            <div><strong>🛵 Delivery:</strong> &lt; 5 km: ₹50 | 5–10 km: ₹80 | &gt; 10 km: ₹120 • Store Pickup: FREE</div>
             <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px;">
               <a href="tel:+917379325499" class="btn btn-outline btn-sm" style="padding: 5px 10px; font-size: 0.78rem;">📞 Call +91 73793 25499</a>
               <a href="https://wa.me/917379325499?text=Hi%20Shalom%20Kerala%20Stores%2C%20I%20would%20like%20to%20order." target="_blank" rel="noopener noreferrer" class="btn btn-emerald btn-sm" style="padding: 5px 10px; font-size: 0.78rem; background: #16a34a; color: #fff; border-color: #16a34a;">💬 Order on WhatsApp</a>
@@ -1924,7 +1929,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="scanned-product-popup">
               <div class="scanned-badge" style="background:#fee2e2;color:#991b1b;">⚠️ Out of Stock</div>
               <div class="scanned-product-flex">
-                <img src="${product.image || 'images/placeholder-product.svg'}" alt="${escapeHtml(product.name)}" class="scanned-product-thumb" onerror="this.src='images/placeholder-product.svg'">
+                <img src="${product.image || 'images/hero.jpg'}" alt="${escapeHtml(product.name)}" class="scanned-product-thumb" onerror="this.src='images/hero.jpg'">
                 <div class="scanned-product-details">
                   <div class="scanned-product-title">${escapeHtml(product.name)}</div>
                   <div class="scanned-product-pricing">₹${product.price}</div>
@@ -1969,7 +1974,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="scanned-product-popup">
             <div class="scanned-badge">✅ Just Added to Kart (Qty: ${currentQty})</div>
             <div class="scanned-product-flex">
-              <img src="${product.image || 'images/placeholder-product.svg'}" alt="${escapeHtml(product.name)}" class="scanned-product-thumb" onerror="this.src='images/placeholder-product.svg'">
+              <img src="${product.image || 'images/hero.jpg'}" alt="${escapeHtml(product.name)}" class="scanned-product-thumb" onerror="this.src='images/hero.jpg'">
               <div class="scanned-product-details">
                 <div class="scanned-product-title">${escapeHtml(product.name)}</div>
                 <div class="scanned-product-pricing">
