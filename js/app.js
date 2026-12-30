@@ -2484,7 +2484,7 @@ ${totals.gst > 0 ? `*GST:* ₹${Number(totals.gst).toFixed(2)}\n` : ''}*GRAND TO
       },
       shipping: {
         title: 'Shipping & Delivery Policy',
-        html: `<p><strong>Store Pickup:</strong> Always FREE from Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur (Mon–Sat, 10:00 AM – 8:30 PM).</p><p style="margin-top:10px;"><strong>Gorakhpur Home Delivery:</strong> &lt; 5 km: <strong>₹50</strong> &bull; 5–10 km: <strong>₹80</strong> &bull; &gt; 10 km: <strong>₹120</strong>. Same-day delivery for orders placed before 6:00 PM.</p>`
+        html: `<p><strong>Store Pickup:</strong> Always FREE from Opposite Chaturvedi Cancer Hospital, Medical College Road, Basharatpur, Gorakhpur.</p><p style="margin-top:10px;"><strong>Gorakhpur Home Delivery:</strong> &lt; 5 km: <strong>₹50</strong> &bull; 5–10 km: <strong>₹80</strong> &bull; &gt; 10 km: <strong>₹120</strong>. Same-day delivery for orders placed before 6:00 PM.</p>`
       }
     };
     const policyModal = document.getElementById('policyModal');
