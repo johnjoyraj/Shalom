@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
     infoBackdrop?.addEventListener('click', closeStoreInfoModal);
   }
 
-  const STOREFRONT_HIDDEN_CATEGORIES = new Set(['church-articles', 'fixed-assets']);
+  const STOREFRONT_HIDDEN_CATEGORIES = new Set(['church-articles', 'fixed-assets', 'stationary-items']);
 
   function getStorefrontCategories() {
     if (typeof SHALOM_CATEGORIES === 'undefined') return [];

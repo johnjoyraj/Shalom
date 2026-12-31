@@ -325,7 +325,8 @@ const SHALOM_PRODUCTS = [
     "description": "1000W Hair Dryer (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "915861126586",
-    "barcode": "915861126586"
+    "barcode": "915861126586",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-2",
@@ -345,7 +346,8 @@ const SHALOM_PRODUCTS = [
     "description": "120W Type C Cable (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "514182562487",
-    "barcode": "514182562487"
+    "barcode": "514182562487",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-3",
@@ -365,7 +367,8 @@ const SHALOM_PRODUCTS = [
     "description": "128 GB MEMORY CARD (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "19739",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-4",
@@ -385,7 +388,8 @@ const SHALOM_PRODUCTS = [
     "description": "16GB MEMORY CARD (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "24213",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-5",
@@ -405,7 +409,8 @@ const SHALOM_PRODUCTS = [
     "description": "32GB MEMORY CARD (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "48364",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-6",
@@ -425,7 +430,8 @@ const SHALOM_PRODUCTS = [
     "description": "32GB Pendrive (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "284487757003",
-    "barcode": "284487757003"
+    "barcode": "284487757003",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-7",
@@ -445,7 +451,8 @@ const SHALOM_PRODUCTS = [
     "description": "64 GB MEMORY CARD (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "28615",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-8",
@@ -526,7 +533,8 @@ const SHALOM_PRODUCTS = [
     "description": "A3 Lamination (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "LA3",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-12",
@@ -588,7 +596,8 @@ const SHALOM_PRODUCTS = [
     "description": "A4 Glossy Paper (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "43793",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-15",
@@ -608,7 +617,8 @@ const SHALOM_PRODUCTS = [
     "description": "A4 Lamination (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "41334",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-16",
@@ -628,7 +638,8 @@ const SHALOM_PRODUCTS = [
     "description": "A4 Paper bundle (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "88572",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-17",
@@ -648,7 +659,8 @@ const SHALOM_PRODUCTS = [
     "description": "A4 single sheet (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "25471",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-18",
@@ -1865,7 +1877,8 @@ const SHALOM_PRODUCTS = [
     "description": "Badge Printing (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "99003",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-78",
@@ -1885,7 +1898,8 @@ const SHALOM_PRODUCTS = [
     "description": "Ball Thermocol 25 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "45799",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-79",
@@ -1905,7 +1919,8 @@ const SHALOM_PRODUCTS = [
     "description": "Ball plastic 20 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "39622",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-80",
@@ -1925,7 +1940,8 @@ const SHALOM_PRODUCTS = [
     "description": "Baloon (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "37875",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-82",
@@ -2440,7 +2456,8 @@ const SHALOM_PRODUCTS = [
     "description": "Black Printing/Copying (UNT) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "62184",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-107",
@@ -3347,7 +3364,8 @@ const SHALOM_PRODUCTS = [
     "description": "Calendar 2026 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "92360",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-151",
@@ -3387,7 +3405,8 @@ const SHALOM_PRODUCTS = [
     "description": "Cardboard (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "56013",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-153",
@@ -3407,7 +3426,8 @@ const SHALOM_PRODUCTS = [
     "description": "Celo tape (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "14024",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-154",
@@ -3467,7 +3487,8 @@ const SHALOM_PRODUCTS = [
     "description": "Chart Paper 10 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "32576",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-157",
@@ -3912,7 +3933,8 @@ const SHALOM_PRODUCTS = [
     "description": "Clear Bag File (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "24049",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-180",
@@ -4052,7 +4074,8 @@ const SHALOM_PRODUCTS = [
     "description": "Color Printing And Laminating (UNT) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "73232",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-187",
@@ -4072,7 +4095,8 @@ const SHALOM_PRODUCTS = [
     "description": "Color Printing/Copying (UNT) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "79316",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-188",
@@ -4092,7 +4116,8 @@ const SHALOM_PRODUCTS = [
     "description": "Color print bond paper (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "21161",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-189",
@@ -4112,7 +4137,8 @@ const SHALOM_PRODUCTS = [
     "description": "Color ribbon 15 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "15838",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-190",
@@ -4132,7 +4158,8 @@ const SHALOM_PRODUCTS = [
     "description": "Colour Glossy printing (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "65915",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-191",
@@ -4609,7 +4636,8 @@ const SHALOM_PRODUCTS = [
     "description": "Cutter 3 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "48922",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-214",
@@ -4629,7 +4657,8 @@ const SHALOM_PRODUCTS = [
     "description": "Cutter Big Blade (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "6920805678287",
-    "barcode": "6920805678287"
+    "barcode": "6920805678287",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-215",
@@ -6151,7 +6180,8 @@ const SHALOM_PRODUCTS = [
     "description": "Decorative star (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "93466",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-292",
@@ -6351,7 +6381,8 @@ const SHALOM_PRODUCTS = [
     "description": "Diary Note Book (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "77425",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-303",
@@ -6471,7 +6502,8 @@ const SHALOM_PRODUCTS = [
     "description": "EAR BUD M10 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "61171",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-309",
@@ -6491,7 +6523,8 @@ const SHALOM_PRODUCTS = [
     "description": "EAR BUDS 20 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "8809058410135",
-    "barcode": "8809058410135"
+    "barcode": "8809058410135",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-310",
@@ -7736,7 +7769,8 @@ const SHALOM_PRODUCTS = [
     "description": "Envelope 20 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "89282",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-374",
@@ -7756,7 +7790,8 @@ const SHALOM_PRODUCTS = [
     "description": "Eracer 3 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "87630",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-375",
@@ -7776,7 +7811,8 @@ const SHALOM_PRODUCTS = [
     "description": "Exam board (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "43114",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-376",
@@ -8036,7 +8072,8 @@ const SHALOM_PRODUCTS = [
     "description": "Fancy Cord 100mtr (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "77067",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-389",
@@ -9029,7 +9066,8 @@ const SHALOM_PRODUCTS = [
     "description": "HIGHLIGHTER (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "18686",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-441",
@@ -10190,7 +10228,8 @@ const SHALOM_PRODUCTS = [
     "description": "Head Phone Wired (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "99126",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-500",
@@ -10210,7 +10249,8 @@ const SHALOM_PRODUCTS = [
     "description": "Head phone wireless bluetooth (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "83888",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-501",
@@ -10513,7 +10553,8 @@ const SHALOM_PRODUCTS = [
     "description": "Icecream Stick (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "66045",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-519",
@@ -10695,7 +10736,8 @@ const SHALOM_PRODUCTS = [
     "description": "Ink Bottles (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "76992",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-528",
@@ -10998,7 +11040,8 @@ const SHALOM_PRODUCTS = [
     "description": "Juice Mixer (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "10954",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-543",
@@ -11098,7 +11141,8 @@ const SHALOM_PRODUCTS = [
     "description": "KAJU BLUETOOTH HEADSET (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "BTKJ",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-548",
@@ -12352,7 +12396,8 @@ const SHALOM_PRODUCTS = [
     "description": "Karaoke Mic (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "71433",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-613",
@@ -13474,7 +13519,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED Light (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "LEDL",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-672",
@@ -13494,7 +13540,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED NYLON STAR 3 LAYER 704 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "433762457737",
-    "barcode": "433762457737"
+    "barcode": "433762457737",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-673",
@@ -13514,7 +13561,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED Night Lamp (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "92574",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-674",
@@ -13534,7 +13582,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 302 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "90257",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-675",
@@ -13554,7 +13603,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 303 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "687851396416",
-    "barcode": "687851396416"
+    "barcode": "687851396416",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-676",
@@ -13616,7 +13666,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 307 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "10179",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-679",
@@ -13636,7 +13687,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 308 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "18250",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-680",
@@ -13656,7 +13708,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 310 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "90162",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-681",
@@ -13676,7 +13729,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 311 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "50191",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-682",
@@ -13717,7 +13771,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 702 A - WARM (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "193721244486",
-    "barcode": "193721244486"
+    "barcode": "193721244486",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-684",
@@ -13737,7 +13792,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED STAR 724 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "548032972405",
-    "barcode": "548032972405"
+    "barcode": "548032972405",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-685",
@@ -13778,7 +13834,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED TXT CHANGING (UNT) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "15835",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-687",
@@ -13798,7 +13855,8 @@ const SHALOM_PRODUCTS = [
     "description": "LED TXT SMALL (UNT) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "25838",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-688",
@@ -14019,7 +14077,8 @@ const SHALOM_PRODUCTS = [
     "description": "Lamination A3 Packet (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "31534",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-699",
@@ -14039,7 +14098,8 @@ const SHALOM_PRODUCTS = [
     "description": "Lamination packet A4 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "27432",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-700",
@@ -14540,7 +14600,8 @@ const SHALOM_PRODUCTS = [
     "description": "MOBILE HOLDER (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "MH",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-725",
@@ -14560,7 +14621,8 @@ const SHALOM_PRODUCTS = [
     "description": "MOBILE RING (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "47649",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-726",
@@ -14640,7 +14702,8 @@ const SHALOM_PRODUCTS = [
     "description": "MP3 PLAYER BIG (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "MP3B",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-731",
@@ -14660,7 +14723,8 @@ const SHALOM_PRODUCTS = [
     "description": "MP3 PLAYER MEDIUM (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "MP3M",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-732",
@@ -14680,7 +14744,8 @@ const SHALOM_PRODUCTS = [
     "description": "MP3 PLAYER SMALL (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "MP3S",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-733",
@@ -14860,7 +14925,8 @@ const SHALOM_PRODUCTS = [
     "description": "Marker Pen (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "61788",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-742",
@@ -15062,7 +15128,8 @@ const SHALOM_PRODUCTS = [
     "description": "Mobile Battery (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "67191",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-752",
@@ -15082,7 +15149,8 @@ const SHALOM_PRODUCTS = [
     "description": "Mobile Recharge 199 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "38665",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-753",
@@ -15102,7 +15170,8 @@ const SHALOM_PRODUCTS = [
     "description": "Mobile Stand (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "98318",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-754",
@@ -15122,7 +15191,8 @@ const SHALOM_PRODUCTS = [
     "description": "Mobile Stand For Recording (UNT) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "65797",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-755",
@@ -15142,7 +15212,8 @@ const SHALOM_PRODUCTS = [
     "description": "Mobile Stand Pen With Screen Touch (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "63885",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-757",
@@ -15342,7 +15413,8 @@ const SHALOM_PRODUCTS = [
     "description": "NECK BAND (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "79451",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-767",
@@ -15362,7 +15434,8 @@ const SHALOM_PRODUCTS = [
     "description": "NECK BAND HIGH QUALITY (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "10358",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-768",
@@ -16970,7 +17043,8 @@ const SHALOM_PRODUCTS = [
     "description": "PAPER CUTTER (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "72124",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-853",
@@ -16990,7 +17064,8 @@ const SHALOM_PRODUCTS = [
     "description": "PEN 10 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "94040",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-854",
@@ -17010,7 +17085,8 @@ const SHALOM_PRODUCTS = [
     "description": "PENDRIVE 16GB (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "PD16GB",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-855",
@@ -17110,7 +17186,8 @@ const SHALOM_PRODUCTS = [
     "description": "PLASTIC CONTAINER (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "28311",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-860",
@@ -17130,7 +17207,8 @@ const SHALOM_PRODUCTS = [
     "description": "PLASTIC KEY CHAIN 20 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "64251",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-861",
@@ -18053,7 +18131,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pen 5 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "43738",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-911",
@@ -18073,7 +18152,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pen 7 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "69832",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-912",
@@ -18093,7 +18173,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pen stand (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "630333183171",
-    "barcode": "630333183171"
+    "barcode": "630333183171",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-913",
@@ -18113,7 +18194,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pencil 5 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "50851",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-914",
@@ -18133,7 +18215,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pencil 6 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "50798",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-915",
@@ -18153,7 +18236,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pencil Color (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "99478",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-916",
@@ -18194,7 +18278,8 @@ const SHALOM_PRODUCTS = [
     "description": "Photo paper 50 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "68278",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-918",
@@ -18737,7 +18822,8 @@ const SHALOM_PRODUCTS = [
     "description": "Printed Cups (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "701316412690",
-    "barcode": "701316412690"
+    "barcode": "701316412690",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-953",
@@ -18757,7 +18843,8 @@ const SHALOM_PRODUCTS = [
     "description": "Pro 3 Ear Buds (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "869666661980",
-    "barcode": "869666661980"
+    "barcode": "869666661980",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-954",
@@ -19838,7 +19925,8 @@ const SHALOM_PRODUCTS = [
     "description": "Register copy (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "32082",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1008",
@@ -19879,7 +19967,8 @@ const SHALOM_PRODUCTS = [
     "description": "Report File Folder (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "42625",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1010",
@@ -19919,7 +20008,8 @@ const SHALOM_PRODUCTS = [
     "description": "Room freshener (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "8901277012463",
-    "barcode": "8901277012463"
+    "barcode": "8901277012463",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1012",
@@ -20447,7 +20537,8 @@ const SHALOM_PRODUCTS = [
     "description": "SD CARD 32GB (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "68098",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1039",
@@ -20467,7 +20558,8 @@ const SHALOM_PRODUCTS = [
     "description": "SD Card 16 GB With Music N Word (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "36705",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1040",
@@ -20487,7 +20579,8 @@ const SHALOM_PRODUCTS = [
     "description": "SDCard Reader (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "96386",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1041",
@@ -21913,7 +22006,8 @@ const SHALOM_PRODUCTS = [
     "description": "Sharpeners Pencil Cutter (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "49444",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1115",
@@ -22195,7 +22289,8 @@ const SHALOM_PRODUCTS = [
     "description": "Spiral binding (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "13368",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1130",
@@ -22335,7 +22430,8 @@ const SHALOM_PRODUCTS = [
     "description": "Stick pad (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "94113",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1137",
@@ -22397,7 +22493,8 @@ const SHALOM_PRODUCTS = [
     "description": "Strip File Folder (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "31484",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1140",
@@ -24141,7 +24238,8 @@ const SHALOM_PRODUCTS = [
     "description": "TORCH LIGHT 1010 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "25006",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1236",
@@ -24161,7 +24259,8 @@ const SHALOM_PRODUCTS = [
     "description": "TORCH LIGHT 570 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "89180",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1237",
@@ -24829,7 +24928,8 @@ const SHALOM_PRODUCTS = [
     "description": "Transparent Cover (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "23750",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1280",
@@ -24849,7 +24949,8 @@ const SHALOM_PRODUCTS = [
     "description": "Transparent Folder Bag (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "18909",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1281",
@@ -24869,7 +24970,8 @@ const SHALOM_PRODUCTS = [
     "description": "Type C Connector (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "352568763088",
-    "barcode": "352568763088"
+    "barcode": "352568763088",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1282",
@@ -24989,7 +25091,8 @@ const SHALOM_PRODUCTS = [
     "description": "USB LED Light (NOS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "599953373216",
-    "barcode": "599953373216"
+    "barcode": "599953373216",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1288",
@@ -25513,7 +25616,8 @@ const SHALOM_PRODUCTS = [
     "description": "WATER PUMP (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "6050870255875",
-    "barcode": "6050870255875"
+    "barcode": "6050870255875",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1314",
@@ -25614,7 +25718,8 @@ const SHALOM_PRODUCTS = [
     "description": "Water colour (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "79606",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1319",
@@ -25634,7 +25739,8 @@ const SHALOM_PRODUCTS = [
     "description": "Wax color (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "96300",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1320",
@@ -25839,7 +25945,8 @@ const SHALOM_PRODUCTS = [
     "description": "acrylic colour (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "39380",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1330",
@@ -25899,7 +26006,8 @@ const SHALOM_PRODUCTS = [
     "description": "baloon 1pc (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "47646",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1333",
@@ -25999,7 +26107,8 @@ const SHALOM_PRODUCTS = [
     "description": "cover big (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "98074",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1338",
@@ -26222,7 +26331,8 @@ const SHALOM_PRODUCTS = [
     "description": "fevi gum 5 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "67147",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1349",
@@ -26242,7 +26352,8 @@ const SHALOM_PRODUCTS = [
     "description": "feviqwik (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "44527",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1350",
@@ -26442,7 +26553,8 @@ const SHALOM_PRODUCTS = [
     "description": "name slips (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "32588",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1361",
@@ -26502,7 +26614,8 @@ const SHALOM_PRODUCTS = [
     "description": "palstic container (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "207316944841",
-    "barcode": "207316944841"
+    "barcode": "207316944841",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1364",
@@ -26542,7 +26655,8 @@ const SHALOM_PRODUCTS = [
     "description": "pen pack 50/- (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "23931",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1366",
@@ -26562,7 +26676,8 @@ const SHALOM_PRODUCTS = [
     "description": "pencil 10 (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "41942",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1368",
@@ -26682,7 +26797,8 @@ const SHALOM_PRODUCTS = [
     "description": "star decaoreation (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "38896",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   },
   {
     "id": "ks-1374",
@@ -26885,6 +27001,7 @@ const SHALOM_PRODUCTS = [
     "description": "whitener (PCS) — Shalom Kerala Stores, Gorakhpur.",
     "visible": true,
     "sku": "92053",
-    "barcode": ""
+    "barcode": "",
+    "hideFromStorefront": true
   }
 ];
